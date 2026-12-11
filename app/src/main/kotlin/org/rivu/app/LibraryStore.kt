@@ -1,0 +1,92 @@
+package org.rivu.app
+
+import android.content.Context
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Local-only library. No Google account, telemetry, or remote synchronization. */
+class LibraryStore(context: Context) {
+    private val prefs = context.getSharedPreferences("rivu_library", Context.MODE_PRIVATE)
+    // One process-wide writer keeps snapshots ordered across Activity/ViewModel recreation.
+    // Encoding and disk writes never run on the UI thread; a burst keeps only its latest snapshot.
+    fun writeAsync(data: LibraryData) = synchronized(writes) {
+        val generation = requested.incrementAndGet()
+        writes.trySend(Save(this, data, generation))
+        Unit
+    }
+    suspend fun awaitWrites() {
+        val generation = requested.get()
+        while (completed.get() < generation) delay(10)
+    }
+    fun read(): LibraryData = runCatching {
+        val o = JSONObject(prefs.getString("library", "{}")!!)
+        LibraryData(
+            history = videos(o.optJSONArray("history")), saved = videos(o.optJSONArray("saved")), liked = videos(o.optJSONArray("liked")),
+            subscriptions = records(o.optJSONArray("subscriptions")) { Subscription(it.getString("url"), it.getString("name"), it.optString("avatar")) },
+            playlists = records(o.optJSONArray("playlists")) { SavedPlaylist(it.getString("id"), it.getString("name"), videos(it.optJSONArray("videos"))) },
+            downloads = records(o.optJSONArray("downloads")) { DownloadEntry(it.getLong("id"), video(it.getJSONObject("video"))) },
+            searches = o.optJSONArray("searches")?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? String } }.orEmpty(),
+            theme = o.optString("theme", "system"), country = o.optString("country", "MA"), autoplay = o.optBoolean("autoplay", false),
+            signals = records(o.optJSONArray("signals")) { ViewSignal(it.getString("url"), it.optLong("watchedMs"), it.optLong("updatedAt"), it.optBoolean("skipped"),
+                it.optString("title"), it.optString("authorUrl"), if (it.has("short")) it.optBoolean("short") else null, it.optBoolean("dismissed")) },
+            feedPreview = runCatching { FeedPreviewMode.valueOf(o.optString("feedPreview", FeedPreviewMode.UNMETERED.name)) }.getOrDefault(FeedPreviewMode.UNMETERED),
+        )
+    }.getOrElse { LibraryData() }
+    fun write(data: LibraryData) {
+        check(prefs.edit().putString("library", encode(data).toString()).commit()) { "Library could not be saved" }
+    }
+    fun homePreview(country: String): List<Video> = runCatching {
+        val o = JSONObject(prefs.getString("home_preview", "{}")!!)
+        val age = System.currentTimeMillis() - o.optLong("savedAt")
+        if (o.optString("country") == country && age in 0 until 60 * 60_000L) videos(o.optJSONArray("items")) else emptyList()
+    }.getOrDefault(emptyList())
+    fun homePreview(country: String, items: List<Video>) {
+        val o = JSONObject().put("country", country).put("savedAt", System.currentTimeMillis()).put("items", array(items.take(24)))
+        prefs.edit().putString("home_preview", o.toString()).apply()
+    }
+    fun position(url: String): Long = prefs.getLong("position:$url", 0)
+    fun position(url: String, ms: Long) { prefs.edit().putLong("position:$url", ms.coerceAtLeast(0)).apply() }
+    fun export(data: LibraryData): String = encode(data).toString(2)
+    private fun encode(d: LibraryData) = JSONObject().apply {
+        put("schemaVersion", 4)
+        put("signals", JSONArray(d.signals.map { signal -> JSONObject().put("url", signal.url).put("watchedMs", signal.watchedMs)
+            .put("updatedAt", signal.updatedAt).put("skipped", signal.skipped).put("dismissed", signal.dismissed).put("title", signal.title).put("authorUrl", signal.authorUrl)
+            .apply { signal.short?.let { put("short", it) } } }))
+        put("history", array(d.history)); put("saved", array(d.saved)); put("liked", array(d.liked))
+        put("subscriptions", JSONArray(d.subscriptions.map { JSONObject().put("url", it.url).put("name", it.name).put("avatar", it.avatar) }))
+        put("playlists", JSONArray(d.playlists.map { JSONObject().put("id", it.id).put("name", it.name).put("videos", array(it.videos)) }))
+        put("downloads", JSONArray(d.downloads.map { JSONObject().put("id", it.id).put("video", json(it.video)) }))
+        put("searches", JSONArray(d.searches)); put("theme", d.theme); put("country", d.country); put("autoplay", d.autoplay)
+        put("feedPreview", d.feedPreview.name)
+    }
+    companion object {
+        private data class Save(val store: LibraryStore, val data: LibraryData, val generation: Long)
+        private val requested = java.util.concurrent.atomic.AtomicLong()
+        private val completed = java.util.concurrent.atomic.AtomicLong()
+        private val writes = Channel<Save>(Channel.CONFLATED)
+        private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            for (save in writes) {
+                try { save.store.write(save.data) }
+                catch (e: Exception) { android.util.Log.e("RivuLibrary", "Unable to persist library", e) }
+                finally { completed.set(save.generation) }
+            }
+        }
+    }
+    // A damaged or older individual entry must not hide every other saved item.
+    private inline fun <T> records(a: JSONArray?, parse: (JSONObject) -> T): List<T> =
+        a?.let { array -> (0 until array.length()).mapNotNull { index ->
+            array.optJSONObject(index)?.let { obj -> runCatching { parse(obj) }.getOrNull() }
+        } }.orEmpty()
+    private fun videos(a: JSONArray?) = records(a, ::video)
+    private fun array(v: List<Video>) = JSONArray(v.map(::json))
+    private fun json(v: Video) = JSONObject().apply {
+        put("url", v.url); put("title", v.title); put("author", v.author); put("authorUrl", v.authorUrl)
+        put("thumbnail", v.thumbnail); put("avatar", v.avatar); put("duration", v.duration); put("views", v.views)
+        put("uploaded", v.uploaded); put("short", v.short); put("kind", v.kind.name); put("uploadedAt", v.uploadedAt); put("liveNow", v.liveNow)
+    }
+    private fun video(o: JSONObject) = Video(canonicalVideoUrl(o.getString("url")), o.getString("title"), o.optString("author"), o.optString("authorUrl"),
+        o.optString("thumbnail"), o.optString("avatar"), o.optLong("duration"), o.optLong("views", -1), o.optString("uploaded"), o.optBoolean("short"),
+        runCatching { ItemKind.valueOf(o.optString("kind")) }.getOrDefault(ItemKind.VIDEO), o.optLong("uploadedAt"), o.optBoolean("liveNow"))
+}

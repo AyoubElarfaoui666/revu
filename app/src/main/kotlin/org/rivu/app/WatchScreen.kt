@@ -1,0 +1,288 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+package org.rivu.app
+
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.text.HtmlCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.Player
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import kotlin.math.abs
+
+@Composable fun PlayerSurface(vm: RivuViewModel, modifier: Modifier = Modifier, controls: Boolean = true, fit: Boolean = true,
+    onControlsVisibilityChanged: (Boolean) -> Unit = {}) {
+    val player by PlaybackService.player.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val error by PlaybackService.playbackError.collectAsStateWithLifecycle()
+    val playing by PlaybackService.playing.collectAsStateWithLifecycle()
+    val loaded by PlaybackService.nowPlaying.collectAsStateWithLifecycle()
+    val firstFrame by PlaybackService.firstFrame.collectAsStateWithLifecycle()
+    val onVisibility by rememberUpdatedState(onControlsVisibilityChanged)
+    val visibilityListener = remember { PlayerView.ControllerVisibilityListener { visibility -> onVisibility(visibility == android.view.View.VISIBLE) } }
+    Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+        if (player != null && vm.streamInfo != null && loaded?.url == vm.streamInfo?.url) AndroidView(
+            factory = { context -> PlayerView(context).apply {
+                useController = controls; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                setKeepContentOnPlayerReset(true)
+                setShowSubtitleButton(true); setShowNextButton(false); setShowPreviousButton(false)
+                // Keep Media3's audio-track menu available without showing a second settings gear.
+                findViewById<android.widget.ImageView>(androidx.media3.ui.R.id.exo_settings)?.apply {
+                    setImageResource(R.drawable.ic_player_more)
+                    contentDescription = "More playback options"
+                }
+                resizeMode = if (fit) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                setControllerVisibilityListener(visibilityListener)
+                this.player = player
+                // The controller may start hidden without emitting a visibility change.
+                onVisibility(controls && isControllerFullyVisible)
+                keepScreenOn = playing
+            } },
+            update = { it.player = player; it.useController = controls; it.keepScreenOn = playing },
+            onRelease = { it.setControllerVisibilityListener(null as PlayerView.ControllerVisibilityListener?); it.player = null }, modifier = Modifier.fillMaxSize())
+        if ((vm.streamInfo == null || (!vm.holdingLastFrame && firstFrame?.url != vm.streamInfo?.url)) && vm.selected?.thumbnail?.isNotBlank() == true) {
+            coil.compose.AsyncImage(vm.selected?.thumbnail, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        }
+        if (vm.streamLoading) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
+            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(36.dp))
+        }
+        val message = vm.streamError ?: if (vm.streamInfo != null) error else null
+        if (message != null) Column(Modifier.fillMaxWidth().background(RivuTokens.Scrim).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(message, color = Color.White, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Row {
+                TextButton(vm::retryVideo) { Text("Retry", color = Color.White) }
+                TextButton({
+                    val url = vm.selected?.url ?: return@TextButton
+                    val open = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    val chooser = Intent.createChooser(open, "Open video with").apply {
+                        putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(context, MainActivity::class.java)))
+                    }
+                    try { context.startActivity(chooser) }
+                    catch (_: android.content.ActivityNotFoundException) { vm.notice = "No app is available to open this video." }
+                }) { Text("Open externally", color = Color.White) }
+            }
+        }
+    }
+}
+@Composable fun MiniPlayer(vm: RivuViewModel, modifier: Modifier = Modifier) {
+    if (vm.selected == null) return
+    val playing by PlaybackService.playing.collectAsStateWithLifecycle()
+    Surface(modifier.aspectRatio(16f / 9f), shape = RoundedCornerShape(10.dp), shadowElevation = 8.dp, color = Color.Black) {
+        Box(Modifier.fillMaxSize()) {
+            PlayerSurface(vm, Modifier.fillMaxSize(), controls = false)
+            Box(Modifier.fillMaxSize().testTag("expand-mini-player").clickable(onClickLabel = "Open player", onClick = vm::expandPlayer))
+            IconButton(onClick = { PlaybackService.player.value?.let { if (it.isPlaying) it.pause() else it.play() } }, modifier = Modifier.align(Alignment.TopStart).size(48.dp)) {
+                Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (playing) "Pause player" else "Play player", Modifier.size(28.dp).background(RivuTokens.Scrim, androidx.compose.foundation.shape.CircleShape).padding(4.dp), tint = Color.White)
+            }
+            IconButton(onClick = vm::closePlayer, modifier = Modifier.align(Alignment.TopEnd).size(48.dp)) {
+                Icon(Icons.Outlined.Close, "Close player", Modifier.size(28.dp).background(RivuTokens.Scrim, androidx.compose.foundation.shape.CircleShape).padding(4.dp), tint = Color.White)
+            }
+        }
+    }
+}
+@Composable fun WatchScreen(vm: RivuViewModel, activity: MainActivity) {
+    val fullscreen = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    var showDescription by remember(vm.selected?.url) { mutableStateOf(false) }
+    var showComments by remember(vm.selected?.url) { mutableStateOf(false) }
+    var showPlayerSettings by remember { mutableStateOf(false) }
+    val player by PlaybackService.player.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val video = vm.selected ?: return
+    var controlsVisible by remember(video.url) { mutableStateOf(true) }
+    val info = vm.streamInfo
+    val related = vm.upNext
+    val listState = rememberLazyListState()
+    LaunchedEffect(video.url) { vm.loadComments() }
+    LaunchedEffect(listState, video.url, related.size, vm.upNextHasMore, vm.upNextLoading, vm.upNextError) {
+        snapshotFlow { listState.layoutInfo.totalItemsCount to (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) }.collect { (count, index) ->
+            if (count > 0 && index >= count - 4 && vm.upNextHasMore && !vm.upNextLoading && vm.upNextError == null) vm.moreUpNext()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+    DisposableEffect(fullscreen) {
+        val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        if (fullscreen) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        onDispose {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    BackHandler { if (fullscreen) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else vm.minimizePlayer() }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).then(if (!fullscreen) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)) {
+        Box((if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f)).testTag("watch-player").pointerInput(video.url, fullscreen) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var dx = 0f
+                var dy = 0f
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    dx += change.position.x - change.previousPosition.x
+                    dy += change.position.y - change.previousPosition.y
+                    if (dy > 72.dp.toPx() && dy > abs(dx) * 1.5f) {
+                        change.consume()
+                        if (fullscreen) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        vm.minimizePlayer()
+                        break
+                    }
+                } while (change.pressed)
+            }
+        }) {
+            PlayerSurface(vm, Modifier.fillMaxSize(), onControlsVisibilityChanged = { controlsVisible = it })
+            if (controlsVisible) Row(Modifier.fillMaxWidth().align(Alignment.TopStart).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(RivuTokens.Scrim, Color.Transparent))), horizontalArrangement = Arrangement.SpaceBetween) {
+                IconAction(if (fullscreen) "Exit fullscreen" else "Minimize video", if (fullscreen) Icons.AutoMirrored.Outlined.ArrowBack else Icons.Outlined.KeyboardArrowDown, tint = Color.White) { if (fullscreen) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else vm.minimizePlayer() }
+                if (fullscreen) Column(Modifier.weight(1f).padding(start = 4.dp, top = 6.dp, end = 8.dp)) {
+                    Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (video.author.isNotBlank()) Text(video.author, color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Row {
+                    IconAction("Player settings", Icons.Outlined.Settings, tint = Color.White) { showPlayerSettings = true }
+                    IconAction("Picture in picture", Icons.Outlined.PictureInPictureAlt, tint = Color.White) { activity.pictureInPicture() }
+                    IconAction(if (fullscreen) "Exit fullscreen" else "Fullscreen", if (fullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen, tint = Color.White) { activity.requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
+                }
+            }
+            if (fullscreen && controlsVisible) {
+                val liked = vm.library.liked.any { it.url == video.url }
+                val saved = vm.library.saved.any { it.url == video.url }
+                Row(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 88.dp)
+                    .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .65f)),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    IconAction(if (liked) "Unlike video" else "Like video", Icons.Outlined.ThumbUp, tint = if (liked) RivuTokens.Red else Color.White) { vm.toggleLike(video) }
+                    IconAction("Open comments", Icons.AutoMirrored.Outlined.Comment, tint = Color.White) { showComments = true; vm.loadComments() }
+                    IconAction(if (saved) "Remove from Watch later" else "Save to Watch later", if (saved) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.PlaylistAdd, tint = Color.White) { vm.toggleSave(video) }
+                    IconAction("Share video", Icons.AutoMirrored.Outlined.Reply, tint = Color.White) { shareVideo(context, video) }
+                }
+            }
+        }
+        if (!fullscreen) LazyColumn(Modifier.fillMaxSize().testTag("watch-details"), state = listState) {
+            item {
+                Column(Modifier.fillMaxWidth().clickable { showDescription = true }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(video.title, Modifier.weight(1f), fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Outlined.KeyboardArrowDown, "Show description", Modifier.padding(start = 8.dp))
+                    }
+                    Text(metadata(video), Modifier.padding(top = RivuTokens.SpaceSmall), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (vm.playlistPosition >= 0) Text("Playlist · ${vm.playlistPosition + 1} of ${vm.playlistQueue.size}", Modifier.padding(top = 4.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(enabled = video.authorUrl.isNotBlank()) {
+                        vm.openChannel(video.authorUrl, video.author)
+                    }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Avatar(video.avatar, video.author)
+                        Column {
+                            Text(video.author, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if ((info?.uploaderSubscriberCount ?: -1) >= 0) Text("${compactCount(info!!.uploaderSubscriberCount)} subscribers", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    val subscribed = vm.library.subscriptions.any { it.url == video.authorUrl }
+                    Button({ vm.subscribe(Subscription(video.authorUrl, video.author, video.avatar)) }, enabled = video.authorUrl.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (subscribed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            contentColor = if (subscribed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface)) { Text(if (subscribed) "Subscribed" else "Subscribe", fontSize = 13.sp) }
+                }
+            }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val liked = vm.library.liked.any { it.url == video.url }
+                    ActionPill(if (liked) "Liked locally" else if ((info?.likeCount ?: -1) >= 0) compactCount(info!!.likeCount) else "Like", Icons.Outlined.ThumbUp, liked) { vm.toggleLike(video) }
+                    ActionPill("Share", Icons.AutoMirrored.Outlined.Reply) { shareVideo(context, video) }
+                    ActionPill("Download", Icons.Outlined.Download) { vm.prepareDownload(video) }
+                    val saved = vm.library.saved.any { it.url == video.url }
+                    ActionPill(if (saved) "Saved" else "Save", if (saved) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.PlaylistAdd, saved) { vm.toggleSave(video) }
+                    ActionPill("Playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) { vm.playlistVideo = video }
+                }
+            }
+            item {
+                Column(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { showComments = true; vm.loadComments() }.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Text("Comments", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Icon(Icons.Outlined.UnfoldMore, null, Modifier.size(20.dp)) }
+                    val preview = vm.comments.items.firstOrNull()
+                    if (preview != null) Row(Modifier.padding(top = RivuTokens.SpaceSmall), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(preview.avatar, preview.author, Modifier.size(24.dp))
+                        Text(remember(preview.text) { HtmlCompat.fromHtml(preview.text, HtmlCompat.FROM_HTML_MODE_LEGACY).toString() },
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, lineHeight = 18.sp)
+                    } else Text(if (vm.comments.loading) "Loading comments…" else "See what people are saying",
+                        Modifier.padding(top = RivuTokens.SpaceSmall), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item { HorizontalDivider(); Text("Up next", Modifier.padding(16.dp), fontWeight = FontWeight.SemiBold) }
+            items(related, key = { it.url }, contentType = { it.kind }) { item -> VideoCard(item, { vm.open(item) }, { vm.openChannel(item.authorUrl, item.author) }, { vm.menuVideo = item }, sharperThumbnail = true) }
+            if (vm.upNextLoading) item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) } }
+            else if (vm.upNextError != null) item { TextButton(onClick = { vm.moreUpNext(retry = true) }, modifier = Modifier.fillMaxWidth()) { Text("Retry loading suggestions") } }
+            else if (vm.upNextHasMore) item { TextButton(onClick = { vm.moreUpNext() }, modifier = Modifier.fillMaxWidth()) { Text("Load more suggestions") } }
+            else if (related.isEmpty() && !vm.streamLoading) item { Text("No related videos are available for this video.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+    if (showComments) CommentsSheet(vm) { showComments = false }
+    if (showPlayerSettings) {
+        val options = remember(info) { info?.let { PlaybackSources(it).qualities }.orEmpty() }
+        PlayerSettingsSheet(vm.quality, vm.qualityMode, options, player, vm::chooseQuality) { showPlayerSettings = false }
+    }
+    if (showDescription) ContentSheet("Description", { showDescription = false }) {
+        Text(video.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            if ((info?.likeCount ?: -1) >= 0) DescriptionStat(compactCount(info!!.likeCount), "Likes")
+            if (video.views >= 0) DescriptionStat(compactCount(video.views), "Views")
+            if (video.uploaded.isNotBlank()) DescriptionStat(displayUploadDate(video.uploaded), "Published")
+        }
+        val description = remember(info) { HtmlCompat.fromHtml(info?.description?.content.orEmpty(), HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim().ifBlank { "No description is available." } }
+        Text(description, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+        if (video.author.isNotBlank()) Row(Modifier.fillMaxWidth().padding(top = 20.dp).clickable(enabled = video.authorUrl.isNotBlank()) {
+            showDescription = false; vm.openChannel(video.authorUrl, video.author)
+        }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Avatar(video.avatar, video.author, Modifier.size(44.dp))
+            Column(Modifier.weight(1f)) {
+                Text(video.author, fontWeight = FontWeight.SemiBold)
+                if ((info?.uploaderSubscriberCount ?: -1) >= 0) Text("${compactCount(info!!.uploaderSubscriberCount)} subscribers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+        }
+    }
+}
+@Composable private fun DescriptionStat(value: String, label: String) {
+    Column { Text(value, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+@Composable fun ActionPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean = false, onClick: () -> Unit) {
+    FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = RivuTokens.SpaceMedium),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface)) {
+        Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(label, fontSize = 13.sp)
+    }
+}
+fun shareVideo(context: android.content.Context, video: Video) {
+    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${video.title}\n${video.url}"), "Share video"))
+}

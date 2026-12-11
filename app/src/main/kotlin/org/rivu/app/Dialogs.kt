@@ -1,0 +1,161 @@
+package org.rivu.app
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+
+@Composable fun TextEntryDialog(title: String, label: String, action: String, dismiss: () -> Unit, submit: (String) -> Unit) {
+    var value by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = {
+        OutlinedTextField(value, { value = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (value.isNotBlank()) submit(value) }))
+    }, confirmButton = { TextButton({ submit(value) }, enabled = value.isNotBlank()) { Text(action) } }, dismissButton = { TextButton(dismiss) { Text("Cancel") } })
+}
+@Composable fun ChoiceDialog(title: String, options: List<String>, selected: String, dismiss: () -> Unit, choose: (String) -> Unit) {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = {
+        LazyColumn { items(options, key = { it }, contentType = { "choice" }) { label ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { choose(label) }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(label == selected, null); Text(label, Modifier.padding(start = 8.dp))
+            }
+        } }
+    }, confirmButton = { TextButton(dismiss) { Text("Close") } })
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun ContentSheet(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            IconAction("Close $title", Icons.Outlined.Close, onClick = dismiss)
+        }
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(20.dp), content = content)
+    }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun VideoMenu(vm: RivuViewModel, video: Video) {
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = { vm.menuVideo = null }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Text(video.title, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2)
+        if (video.kind == ItemKind.VIDEO) {
+            LibraryRow(if (vm.library.saved.any { it.url == video.url }) "Remove from Watch later" else "Save to Watch later", icon = Icons.Outlined.Schedule) { vm.toggleSave(video); vm.menuVideo = null }
+            LibraryRow("Save to playlist", icon = Icons.AutoMirrored.Outlined.PlaylistAdd) { vm.menuVideo = null; vm.playlistVideo = video }
+            LibraryRow("Not interested", icon = Icons.Outlined.RemoveCircleOutline) { vm.dismissRecommendation(video); vm.menuVideo = null }
+            LibraryRow("Download", icon = Icons.Outlined.Download) { vm.menuVideo = null; vm.prepareDownload(video) }
+        }
+        if (video.authorUrl.isNotBlank()) LibraryRow("Go to channel", icon = Icons.Outlined.AccountCircle) { vm.menuVideo = null; vm.openChannel(video.authorUrl, video.author) }
+        LibraryRow("Share", icon = Icons.AutoMirrored.Outlined.Reply) { shareVideo(context, video); vm.menuVideo = null }
+        if (vm.route.kind == RouteKind.LOCAL_PLAYLIST) {
+            val items = vm.library.playlists.firstOrNull { it.id == vm.route.value }?.videos.orEmpty()
+            val index = items.indexOfFirst { canonicalVideoUrl(it.url) == canonicalVideoUrl(video.url) }
+            if (index > 0) LibraryRow("Move up", icon = Icons.Outlined.KeyboardArrowUp) { vm.movePlaylistVideo(video, -1); vm.menuVideo = null }
+            if (index >= 0 && index < items.lastIndex) LibraryRow("Move down", icon = Icons.Outlined.KeyboardArrowDown) { vm.movePlaylistVideo(video, 1); vm.menuVideo = null }
+        }
+        if (vm.route.kind in setOf(RouteKind.HISTORY, RouteKind.LIKED, RouteKind.LOCAL_PLAYLIST)) LibraryRow("Remove from this list", icon = Icons.Outlined.RemoveCircleOutline) { vm.removeLocal(video); vm.menuVideo = null }
+        Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun PlaylistPicker(vm: RivuViewModel, video: Video) {
+    var create by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = { vm.playlistVideo = null }) {
+        Text("Save to playlist", Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
+        LazyColumn {
+            item { LibraryRow("New playlist", icon = Icons.Outlined.Add) { create = true } }
+            item {
+                val saved = vm.library.saved.any { canonicalVideoUrl(it.url) == canonicalVideoUrl(video.url) }
+                PlaylistChoice("Watch later", saved) { vm.toggleSave(video) }
+            }
+            items(vm.library.playlists, key = { it.id }, contentType = { "playlist" }) { p ->
+                val included = p.videos.any { canonicalVideoUrl(it.url) == canonicalVideoUrl(video.url) }
+                PlaylistChoice(p.name, included) { vm.setPlaylistMembership(p.id, video, it) }
+            }
+        }
+        TextButton({ vm.playlistVideo = null }, Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 16.dp)) { Text("Done") }
+    }
+    if (create) TextEntryDialog("New playlist", "Playlist name", "Create", { create = false }) { vm.addPlaylist(it, video); create = false }
+}
+@Composable private fun PlaylistChoice(label: String, selected: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value = selected, role = Role.Checkbox, onValueChange = onChange)
+        .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Checkbox(checked = selected, onCheckedChange = null)
+    }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun DownloadPicker(vm: RivuViewModel, options: List<DownloadOption>) {
+    ModalBottomSheet(onDismissRequest = { vm.downloadOptions = null; vm.downloadVideo = null }) {
+        Text("Download", Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
+        if (options.isEmpty()) Text("No downloadable video or audio file is available for this video. Adaptive streams can still be played in Revu.", Modifier.padding(20.dp))
+        else LazyColumn { items(options, key = { it.url }, contentType = { "download" }) { option ->
+            LibraryRow(option.label, "Save to Downloads/Revu", Icons.Outlined.Download) { vm.download(option) }
+        } }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun CommentsSheet(vm: RivuViewModel, dismiss: () -> Unit) {
+    val state = vm.comments
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Comments", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            IconAction("Close comments", Icons.Outlined.Close, onClick = dismiss)
+        }
+        Text("Read-only · Posting comments requires YouTube", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 600.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(state.items, key = { it.id }, contentType = { "comment" }) { comment ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(comment.avatar, comment.author)
+                    Column(Modifier.weight(1f)) {
+                        Text(listOf(comment.author, comment.date).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(androidx.core.text.HtmlCompat.fromHtml(comment.text, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString(), Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(RivuTokens.SpaceSmall), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.ThumbUp, null, Modifier.size(16.dp)); Text(compactCount(comment.likes), style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (org.schabi.newpipe.extractor.Page.isValid(comment.repliesPage)) {
+                            val replies = vm.commentReplies[comment.id] ?: RepliesState()
+                            TextButton(onClick = { vm.toggleReplies(comment) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Text(if (replies.expanded) "Hide replies" else if (comment.replyCount > 0) "View ${compactCount(comment.replyCount.toLong())} replies" else "View replies")
+                            }
+                            if (replies.expanded) {
+                                replies.items.forEach { reply ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Avatar(reply.avatar, reply.author, Modifier.size(28.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(listOf(reply.author, reply.date).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(remember(reply.text) { androidx.core.text.HtmlCompat.fromHtml(reply.text, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString() }, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
+                                            if (reply.likes >= 0) Text("${compactCount(reply.likes)} likes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                                if (replies.loading) CircularProgressIndicator(Modifier.padding(8.dp).size(24.dp), strokeWidth = 2.dp)
+                                if (replies.error != null) TextButton({ vm.loadReplies(comment, more = replies.items.isNotEmpty()) }) { Text("Retry loading replies") }
+                                else if (replies.hasMore && !replies.loading) TextButton({ vm.loadReplies(comment, more = true) }) { Text("More replies") }
+                                else if (!replies.loading && replies.items.isEmpty()) Text("No replies available.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+            if (state.loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            state.error?.let { error -> item { ErrorState(error) { vm.loadComments(state.items.isNotEmpty()) } } }
+            if (!state.loading && state.items.isEmpty() && state.error == null) item { EmptyState("No comments available", "Comments may be disabled or unavailable for this video.", Icons.AutoMirrored.Outlined.Comment) }
+            if (state.hasMore && !state.loading && state.error == null) item { TextButton({ vm.loadComments(true) }, Modifier.fillMaxWidth()) { Text("Load more comments") } }
+        }
+    }
+}

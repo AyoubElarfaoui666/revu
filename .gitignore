@@ -1,0 +1,22 @@
+# Local Android and Gradle state
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+.DS_Store
+/build/
+/app/build/
+/buildSrc/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing material and built packages
+.keys/
+dist/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12

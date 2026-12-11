@@ -1,0 +1,26 @@
+Selected unmodified Apache-2.0 AndroidX Material icon sources, version 1.7.8.
+Source: https://dl.google.com/dl/android/maven2/androidx/compose/material/material-icons-extended-android/1.7.8/material-icons-extended-android-1.7.8-sources.jar
+
+commonMain/androidx/compose/material/icons/automirrored/outlined/Comment.kt
+commonMain/androidx/compose/material/icons/automirrored/outlined/PlaylistAdd.kt
+commonMain/androidx/compose/material/icons/automirrored/outlined/PlaylistPlay.kt
+commonMain/androidx/compose/material/icons/automirrored/outlined/Reply.kt
+commonMain/androidx/compose/material/icons/outlined/AddCircleOutline.kt
+commonMain/androidx/compose/material/icons/outlined/Bolt.kt
+commonMain/androidx/compose/material/icons/outlined/Download.kt
+commonMain/androidx/compose/material/icons/outlined/FileDownload.kt
+commonMain/androidx/compose/material/icons/outlined/FileUpload.kt
+commonMain/androidx/compose/material/icons/outlined/Fullscreen.kt
+commonMain/androidx/compose/material/icons/outlined/FullscreenExit.kt
+commonMain/androidx/compose/material/icons/outlined/HighQuality.kt
+commonMain/androidx/compose/material/icons/outlined/History.kt
+commonMain/androidx/compose/material/icons/outlined/Pause.kt
+commonMain/androidx/compose/material/icons/outlined/PictureInPictureAlt.kt
+commonMain/androidx/compose/material/icons/outlined/Public.kt
+commonMain/androidx/compose/material/icons/outlined/RemoveCircleOutline.kt
+commonMain/androidx/compose/material/icons/outlined/Schedule.kt
+commonMain/androidx/compose/material/icons/outlined/Speed.kt
+commonMain/androidx/compose/material/icons/outlined/Subscriptions.kt
+commonMain/androidx/compose/material/icons/outlined/UnfoldMore.kt
+commonMain/androidx/compose/material/icons/outlined/VideoLibrary.kt
+commonMain/androidx/compose/material/icons/outlined/WifiOff.kt

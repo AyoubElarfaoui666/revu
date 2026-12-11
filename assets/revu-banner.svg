@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="450" viewBox="0 0 1440 450" role="img" aria-labelledby="title desc">
+  <title id="title">Revu</title>
+  <desc id="desc">Your video space, made personal. An independent Android app.</desc>
+  <rect width="1440" height="450" rx="28" fill="#101116"/>
+  <path d="M1040 0h400v450H815z" fill="#181a21"/>
+  <path d="M1260 0h180v450h-375z" fill="#20232c"/>
+  <circle cx="1300" cy="60" r="205" fill="#f23b3b" opacity=".08"/>
+  <rect x="82" y="83" width="74" height="74" rx="21" fill="#f43d3d"/>
+  <path d="M104 137V102h19c13 0 17 17 5 21l11 14h-11l-10-13h-5v13zm9-27v7h10c5 0 5-7 0-7z" fill="#fff" fill-rule="evenodd"/>
+  <text x="177" y="140" fill="#f8f8fa" font-family="Arial, sans-serif" font-size="65" font-weight="700" letter-spacing="-3">revu</text>
+  <text x="84" y="238" fill="#f8f8fa" font-family="Arial, sans-serif" font-size="45" font-weight="700" letter-spacing="-1">Your video space,</text>
+  <text x="84" y="292" fill="#f8f8fa" font-family="Arial, sans-serif" font-size="45" font-weight="700" letter-spacing="-1">made personal.</text>
+  <rect x="84" y="335" width="130" height="33" rx="16" fill="#302126"/>
+  <text x="149" y="357" text-anchor="middle" fill="#ff8c8c" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4">ANDROID</text>
+  <text x="235" y="357" fill="#a8a9b2" font-family="Arial, sans-serif" font-size="15">Discover  /  Watch  /  Save</text>
+  <g transform="translate(975 45)">
+    <rect x="0" y="0" width="245" height="355" rx="31" fill="#08090c" stroke="#3b3e49" stroke-width="3"/>
+    <rect x="14" y="15" width="217" height="325" rx="21" fill="#191b22"/>
+    <rect x="90" y="24" width="65" height="7" rx="3.5" fill="#3c3f4b"/>
+    <rect x="29" y="54" width="30" height="30" rx="9" fill="#f43d3d"/>
+    <path d="M39 76V62h8c5 0 7 7 2 9l4 5h-4l-4-5h-2v5zm4-11v3h4c2 0 2-3 0-3z" fill="#fff"/>
+    <rect x="69" y="63" width="59" height="11" rx="5" fill="#f1f1f3"/>
+    <rect x="29" y="105" width="187" height="100" rx="11" fill="#343946"/>
+    <circle cx="122" cy="155" r="21" fill="#f43d3d"/>
+    <path d="M117 145l16 10-16 10z" fill="#fff"/>
+    <circle cx="41" cy="226" r="12" fill="#f0b0a4"/>
+    <rect x="62" y="216" width="126" height="9" rx="4.5" fill="#e1e2e7"/>
+    <rect x="62" y="234" width="93" height="7" rx="3.5" fill="#6e7280"/>
+    <rect x="29" y="260" width="187" height="49" rx="9" fill="#2b2e38"/>
+    <rect x="39" y="270" width="54" height="29" rx="5" fill="#6a3a42"/>
+    <rect x="105" y="272" width="82" height="7" rx="3.5" fill="#c6c8d1"/>
+    <rect x="105" y="286" width="56" height="6" rx="3" fill="#777b88"/>
+  </g>
+</svg>
