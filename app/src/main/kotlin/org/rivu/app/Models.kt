@@ -11,10 +11,85 @@ data class Video(
     val views: Long = -1, val uploaded: String = "", val short: Boolean = false,
     val kind: ItemKind = ItemKind.VIDEO, val uploadedAt: Long = 0,
     val liveNow: Boolean = false,
+    val details:String = "", val language:String = "", val observed:Long=0, val uncertainty:Long=0,
 )
 /** Unknown duration alone is not evidence that a broadcast is live. */
 fun Video.isLiveNow(): Boolean = kind == ItemKind.VIDEO && liveNow
-fun Route.isLiveDiscovery(): Boolean = kind == RouteKind.HOME && title == "Live"
+
+/** Typed destination IDs govern age policy and cache isolation — never infer from titles or labels. */
+enum class DestinationId {
+    HOME,
+    SUBS,
+    MUSIC,
+    LIVE,
+    PODCASTS,
+    SHORTS,
+    CUSTOM_FEED,
+    UP_NEXT,
+    SEARCH,
+    CHANNEL,
+    PLAYLIST,
+    LOCAL_PLAYLIST,
+    LIBRARY,
+    HISTORY,
+    SAVED,
+    LIKED,
+    DOWNLOADS,
+    SETTINGS,
+}
+
+enum class AgePolicy {
+    RECENT_ONLY,
+    ALL_ERAS,
+    LIVE_ONLY,
+    UNRESTRICTED,
+}
+
+fun DestinationId.agePolicy(): AgePolicy = when (this) {
+    DestinationId.MUSIC, DestinationId.SHORTS, DestinationId.UP_NEXT -> AgePolicy.ALL_ERAS
+    DestinationId.LIVE -> AgePolicy.LIVE_ONLY
+    DestinationId.HOME,
+    DestinationId.SUBS,
+    DestinationId.PODCASTS,
+    DestinationId.CUSTOM_FEED -> AgePolicy.RECENT_ONLY
+    DestinationId.SEARCH,
+    DestinationId.CHANNEL,
+    DestinationId.PLAYLIST,
+    DestinationId.LOCAL_PLAYLIST,
+    DestinationId.LIBRARY,
+    DestinationId.HISTORY,
+    DestinationId.SAVED,
+    DestinationId.LIKED,
+    DestinationId.DOWNLOADS,
+    DestinationId.SETTINGS -> AgePolicy.UNRESTRICTED
+}
+
+internal fun defaultDestination(kind: RouteKind, value: String): DestinationId = when (kind) {
+    RouteKind.HOME -> when {
+        value == Route.BUILTIN_MUSIC_VALUE -> DestinationId.MUSIC
+        value == Route.BUILTIN_LIVE_VALUE || value == "live now" -> DestinationId.LIVE
+        value == Route.BUILTIN_PODCASTS_VALUE || value == "podcast full episode" -> DestinationId.PODCASTS
+        value == Route.BUILTIN_UP_NEXT_VALUE -> DestinationId.UP_NEXT
+        value.startsWith("feed/") -> DestinationId.CUSTOM_FEED
+        else -> DestinationId.HOME
+    }
+    RouteKind.SUBSCRIPTIONS -> DestinationId.SUBS
+    RouteKind.SHORTS -> DestinationId.SHORTS
+    RouteKind.SEARCH -> DestinationId.SEARCH
+    RouteKind.CHANNEL -> DestinationId.CHANNEL
+    RouteKind.PLAYLIST -> DestinationId.PLAYLIST
+    RouteKind.LOCAL_PLAYLIST -> DestinationId.LOCAL_PLAYLIST
+    RouteKind.LIBRARY -> DestinationId.LIBRARY
+    RouteKind.HISTORY -> DestinationId.HISTORY
+    RouteKind.SAVED -> DestinationId.SAVED
+    RouteKind.LIKED -> DestinationId.LIKED
+    RouteKind.DOWNLOADS -> DestinationId.DOWNLOADS
+    RouteKind.SETTINGS -> DestinationId.SETTINGS
+}
+
+fun Route.isLiveDiscovery(): Boolean = destination == DestinationId.LIVE
+fun Route.isMusicDestination(): Boolean = destination == DestinationId.MUSIC
+fun Route.isPodcastsDestination(): Boolean = destination == DestinationId.PODCASTS
 data class Subscription(val url: String, val name: String, val avatar: String)
 data class SavedPlaylist(val id: String, val name: String, val videos: List<Video>)
 data class DownloadEntry(val id: Long, val video: Video)
@@ -25,10 +100,31 @@ data class LibraryData(
     val searches: List<String> = emptyList(), val theme: String = "system", val country: String = "MA",
     val autoplay: Boolean = false, val signals: List<ViewSignal> = emptyList(),
     val feedPreview: FeedPreviewMode = FeedPreviewMode.UNMETERED,
+    val prefs: Preferences = Preferences(), val custom:List<UserFeed> = emptyList(),
 )
 enum class RouteKind { HOME, SEARCH, SHORTS, SUBSCRIPTIONS, LIBRARY, HISTORY, SAVED, LIKED, DOWNLOADS, CHANNEL, PLAYLIST, LOCAL_PLAYLIST, SETTINGS }
-data class Route(val kind: RouteKind, val value: String = "", val title: String = "", val filter: String = "videos") {
-    val key: String get() = "${kind.name}:$value:$filter"
+data class Route(
+    val kind: RouteKind,
+    val value: String = "",
+    val title: String = "",
+    val filter: String = "videos",
+    val destination: DestinationId = defaultDestination(kind, value),
+) {
+    val key: String get() = "${kind.name}:${destination.name}:$value:$filter"
+
+    companion object {
+        const val BUILTIN_MUSIC_VALUE = "builtin/music"
+        const val BUILTIN_LIVE_VALUE = "live now"
+        const val BUILTIN_PODCASTS_VALUE = "podcast full episode"
+        const val BUILTIN_UP_NEXT_VALUE = "builtin/up_next"
+
+        fun home() = Route(RouteKind.HOME, "", "", "videos", DestinationId.HOME)
+        fun subs() = Route(RouteKind.SUBSCRIPTIONS, "", "Subs", "videos", DestinationId.SUBS)
+        fun music() = Route(RouteKind.HOME, BUILTIN_MUSIC_VALUE, "Music", "videos", DestinationId.MUSIC)
+        fun live() = Route(RouteKind.HOME, BUILTIN_LIVE_VALUE, "Live", "videos", DestinationId.LIVE)
+        fun podcasts() = Route(RouteKind.HOME, BUILTIN_PODCASTS_VALUE, "Podcasts", "videos", DestinationId.PODCASTS)
+        fun upNext() = Route(RouteKind.HOME, BUILTIN_UP_NEXT_VALUE, "Up Next", "videos", DestinationId.UP_NEXT)
+    }
 }
 data class FeedState(
     val items: List<Video> = emptyList(), val loading: Boolean = false,
@@ -36,6 +132,7 @@ data class FeedState(
     val title: String = "", val description: String = "", val avatar: String = "", val banner: String = "",
     val subscribers: Long = -1,
     val channelTabs: List<String> = emptyList(),
+    val channelUrl: String = "",
 )
 data class Comment(val id: String, val author: String, val avatar: String, val text: String, val likes: Long, val date: String,
     val replyCount: Int = -1, val repliesPage: org.schabi.newpipe.extractor.Page? = null)
@@ -89,13 +186,31 @@ fun displayUploadDate(value: String): String {
 }
 
 /** Use one identity for watch, Shorts, youtu.be and embed links. */
+private val validVideoId = Regex("[A-Za-z0-9_-]{11}")
+private val youtubeHosts = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
+private const val canonicalPrefix = "https://www.youtube.com/watch?v="
 fun canonicalVideoUrl(value: String): String {
-    val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return value
-    if (uri.host !in setOf("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")) return value
+    val trimmed = value.trim()
+    if (!trimmed.contains("://")) return trimmed
+    if (trimmed.length == canonicalPrefix.length + 11 && trimmed.startsWith(canonicalPrefix) &&
+        validVideoId.matches(trimmed.substring(canonicalPrefix.length))) return trimmed
+    val uri = runCatching { java.net.URI(trimmed) }.getOrNull() ?: return trimmed
+    val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return trimmed
+    if (scheme != "https" && scheme != "http") return trimmed
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return trimmed
+    if (host !in youtubeHosts) return trimmed
+    val trimmedPath = uri.path.orEmpty().trim('/')
     val id = when {
-        uri.host == "youtu.be" -> uri.path.orEmpty().trim('/')
-        uri.path.orEmpty().startsWith("/shorts/") || uri.path.orEmpty().startsWith("/embed/") -> uri.path.substringAfterLast('/')
-        else -> uri.rawQuery.orEmpty().split('&').firstOrNull { it.startsWith("v=") }?.removePrefix("v=")
+        host == "youtu.be" -> trimmedPath.substringBefore('/')
+        trimmedPath.startsWith("shorts/") || trimmedPath.startsWith("live/") || trimmedPath.startsWith("embed/") || trimmedPath.startsWith("v/") ->
+            trimmedPath.substringAfter('/').substringBefore('/')
+        else -> uri.rawQuery.orEmpty().split('&').firstOrNull { it.startsWith("v=") }?.removePrefix("v=")?.substringBefore('/')
     }
-    return if (id != null && Regex("[A-Za-z0-9_-]{11}").matches(id)) "https://www.youtube.com/watch?v=$id" else value
+    return if (id != null && validVideoId.matches(id)) "$canonicalPrefix$id" else trimmed
+}
+fun canonicalChannelUrl(value: String): String {
+    val trimmed = value.trim()
+    val id = channelId(trimmed)
+    if (id != null) return "https://www.youtube.com/channel/$id"
+    return trimmed.substringBefore('?').substringBefore('#').trimEnd('/')
 }

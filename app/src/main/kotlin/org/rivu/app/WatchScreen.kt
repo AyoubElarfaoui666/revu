@@ -3,6 +3,7 @@ package org.rivu.app
 
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Rect
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -18,17 +19,25 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.core.text.HtmlCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -38,23 +47,44 @@ import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable fun PlayerSurface(vm: RivuViewModel, modifier: Modifier = Modifier, controls: Boolean = true, fit: Boolean = true,
-    onControlsVisibilityChanged: (Boolean) -> Unit = {}) {
+    onControlsVisibilityChanged: (Boolean) -> Unit = {}, captionBottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    transitionFrame: ImageBitmap? = null, onFrameConsumed: () -> Unit = {}, onPlayerView: (PlayerView?) -> Unit = {}) {
     val player by PlaybackService.player.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val error by PlaybackService.playbackError.collectAsStateWithLifecycle()
     val playing by PlaybackService.playing.collectAsStateWithLifecycle()
     val loaded by PlaybackService.nowPlaying.collectAsStateWithLifecycle()
     val firstFrame by PlaybackService.firstFrame.collectAsStateWithLifecycle()
+    val captionBottomInsetPx = with(LocalDensity.current) { captionBottomInset.roundToPx() }
     val onVisibility by rememberUpdatedState(onControlsVisibilityChanged)
+    val onView by rememberUpdatedState(onPlayerView)
+    val consumeFrame by rememberUpdatedState(onFrameConsumed)
+    var showingFrame by remember(transitionFrame) { mutableStateOf(transitionFrame != null) }
+    DisposableEffect(player, transitionFrame) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() { showingFrame = false; consumeFrame() }
+        }
+        if (transitionFrame != null) player?.addListener(listener)
+        onDispose { player?.removeListener(listener) }
+    }
+    LaunchedEffect(transitionFrame) {
+        if (transitionFrame != null) {
+            kotlinx.coroutines.delay(900)
+            showingFrame = false
+            consumeFrame()
+        }
+    }
     val visibilityListener = remember { PlayerView.ControllerVisibilityListener { visibility -> onVisibility(visibility == android.view.View.VISIBLE) } }
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         if (player != null && vm.streamInfo != null && loaded?.url == vm.streamInfo?.url) AndroidView(
-            factory = { context -> PlayerView(context).apply {
+            factory = { ctx -> (android.view.LayoutInflater.from(ctx).inflate(R.layout.rivu_player_view, android.widget.FrameLayout(ctx), false) as PlayerView).apply {
                 useController = controls; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                 setKeepContentOnPlayerReset(true)
                 setShowSubtitleButton(true); setShowNextButton(false); setShowPreviousButton(false)
+                subtitleView?.setPadding(0, 0, 0, captionBottomInsetPx)
                 // Keep Media3's audio-track menu available without showing a second settings gear.
                 findViewById<android.widget.ImageView>(androidx.media3.ui.R.id.exo_settings)?.apply {
                     setImageResource(R.drawable.ic_player_more)
@@ -63,12 +93,16 @@ import kotlin.math.abs
                 resizeMode = if (fit) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 setControllerVisibilityListener(visibilityListener)
                 this.player = player
+                onView(this)
                 // The controller may start hidden without emitting a visibility change.
                 onVisibility(controls && isControllerFullyVisible)
                 keepScreenOn = playing
             } },
-            update = { it.player = player; it.useController = controls; it.keepScreenOn = playing },
-            onRelease = { it.setControllerVisibilityListener(null as PlayerView.ControllerVisibilityListener?); it.player = null }, modifier = Modifier.fillMaxSize())
+            update = { it.player = player; it.useController = controls; it.keepScreenOn = playing; it.subtitleView?.setPadding(0, 0, 0, captionBottomInsetPx) },
+            onRelease = { onView(null); it.setControllerVisibilityListener(null as PlayerView.ControllerVisibilityListener?); it.player = null }, modifier = Modifier.fillMaxSize())
+        if (showingFrame && transitionFrame != null) {
+            Image(transitionFrame, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        }
         if ((vm.streamInfo == null || (!vm.holdingLastFrame && firstFrame?.url != vm.streamInfo?.url)) && vm.selected?.thumbnail?.isNotBlank() == true) {
             coil.compose.AsyncImage(vm.selected?.thumbnail, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         }
@@ -83,7 +117,7 @@ import kotlin.math.abs
                 TextButton(vm::retryVideo) { Text("Retry", color = Color.White) }
                 TextButton({
                     val url = vm.selected?.url ?: return@TextButton
-                    val open = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    val open = Intent(Intent.ACTION_VIEW, url.toUri())
                     val chooser = Intent.createChooser(open, "Open video with").apply {
                         putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(context, MainActivity::class.java)))
                     }
@@ -94,12 +128,12 @@ import kotlin.math.abs
         }
     }
 }
-@Composable fun MiniPlayer(vm: RivuViewModel, modifier: Modifier = Modifier) {
+@Composable fun MiniPlayer(vm: RivuViewModel, modifier: Modifier = Modifier, transitionFrame: ImageBitmap? = null, onFrameConsumed: () -> Unit = {}) {
     if (vm.selected == null) return
     val playing by PlaybackService.playing.collectAsStateWithLifecycle()
     Surface(modifier.aspectRatio(16f / 9f), shape = RoundedCornerShape(10.dp), shadowElevation = 8.dp, color = Color.Black) {
         Box(Modifier.fillMaxSize()) {
-            PlayerSurface(vm, Modifier.fillMaxSize(), controls = false)
+            PlayerSurface(vm, Modifier.fillMaxSize(), controls = false, transitionFrame = transitionFrame, onFrameConsumed = onFrameConsumed)
             Box(Modifier.fillMaxSize().testTag("expand-mini-player").clickable(onClickLabel = "Open player", onClick = vm::expandPlayer))
             IconButton(onClick = { PlaybackService.player.value?.let { if (it.isPlaying) it.pause() else it.play() } }, modifier = Modifier.align(Alignment.TopStart).size(48.dp)) {
                 Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (playing) "Pause player" else "Play player", Modifier.size(28.dp).background(RivuTokens.Scrim, androidx.compose.foundation.shape.CircleShape).padding(4.dp), tint = Color.White)
@@ -110,11 +144,22 @@ import kotlin.math.abs
         }
     }
 }
-@Composable fun WatchScreen(vm: RivuViewModel, activity: MainActivity) {
-    val fullscreen = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+@Composable fun WatchScreen(vm: RivuViewModel, activity: MainActivity, modifier: Modifier = Modifier,
+    minimizeProgressProvider: () -> Float = { 0f }, minimizeScaleProvider: () -> Float = { 1f }, onMinimize: () -> Unit = vm::minimizePlayer,
+    onDragProgress: (Float) -> Unit = {}, onDragFinished: (Boolean) -> Unit = {}, onPlayerView: (PlayerView?) -> Unit = {}) {
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val containerSize = LocalWindowInfo.current.containerSize
+    val fullscreen = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val fullscreenSideInset = with(density) {
+        (((containerSize.width.toDp().value - containerSize.height.toDp().value * 16f / 9f) / 2f) - 24f).coerceAtLeast(0f).dp
+    }
     var showDescription by remember(vm.selected?.url) { mutableStateOf(false) }
     var showComments by remember(vm.selected?.url) { mutableStateOf(false) }
     var showPlayerSettings by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf(false) }
+    var unlockPrompt by remember { mutableStateOf(false) }
+    var onTheGo by remember { mutableStateOf(false) }
     val player by PlaybackService.player.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val video = vm.selected ?: return
@@ -129,7 +174,10 @@ import kotlin.math.abs
         }
     }
     DisposableEffect(Unit) {
-        onDispose { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        onDispose {
+            activity.updatePipSourceRect(null)
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
     }
     DisposableEffect(fullscreen) {
         val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
@@ -141,55 +189,98 @@ import kotlin.math.abs
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
     }
-    BackHandler { if (fullscreen) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else vm.minimizePlayer() }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).then(if (!fullscreen) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)) {
-        Box((if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f)).testTag("watch-player").pointerInput(video.url, fullscreen) {
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    LaunchedEffect(locked, unlockPrompt) {
+        if (locked && unlockPrompt) { kotlinx.coroutines.delay(3_000); unlockPrompt = false }
+    }
+    BackHandler {
+        when {
+            locked -> locked = false
+            onTheGo -> onTheGo = false
+            fullscreen -> activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else -> onMinimize()
+        }
+    }
+    Box(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().drawBehind {
+        val progress = minimizeProgressProvider()
+        drawRect(surfaceColor.copy(alpha = (1f - progress).coerceIn(0f, 1f)))
+    }.then(if (!fullscreen) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)) {
+        Box((if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            .onPlaced { coords ->
+                val bounds = coords.boundsInWindow()
+                if (minimizeProgressProvider() == 0f && bounds.width > 0f && bounds.height > 0f) {
+                    activity.updatePipSourceRect(Rect(bounds.left.roundToInt(), bounds.top.roundToInt(), bounds.right.roundToInt(), bounds.bottom.roundToInt()))
+                }
+            }
+            .graphicsLayer {
+                val progress = minimizeProgressProvider()
+                if (progress > 0f) {
+                    val scale = minimizeScaleProvider().coerceAtLeast(.1f)
+                    shape = RoundedCornerShape((10f * progress / scale).dp)
+                    clip = true
+                }
+            }
+            .testTag("watch-player").pointerInput(video.url, fullscreen) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 var dx = 0f
                 var dy = 0f
+                var dragging = false
                 do {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     dx += change.position.x - change.previousPosition.x
                     dy += change.position.y - change.previousPosition.y
-                    if (dy > 72.dp.toPx() && dy > abs(dx) * 1.5f) {
+                    if (!dragging && dy > 16.dp.toPx() && dy > abs(dx) * 1.5f) dragging = true
+                    if (dragging) {
                         change.consume()
-                        if (fullscreen) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                        vm.minimizePlayer()
-                        break
+                        if (!fullscreen) onDragProgress((dy / 360.dp.toPx()).coerceIn(0f, .85f))
                     }
                 } while (change.pressed)
+                if (dragging) {
+                    if (fullscreen) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    else onDragFinished(dy > maxOf(90.dp.toPx(), size.height * .32f))
+                }
             }
         }) {
-            PlayerSurface(vm, Modifier.fillMaxSize(), onControlsVisibilityChanged = { controlsVisible = it })
-            if (controlsVisible) Row(Modifier.fillMaxWidth().align(Alignment.TopStart).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(RivuTokens.Scrim, Color.Transparent))), horizontalArrangement = Arrangement.SpaceBetween) {
-                IconAction(if (fullscreen) "Exit fullscreen" else "Minimize video", if (fullscreen) Icons.AutoMirrored.Outlined.ArrowBack else Icons.Outlined.KeyboardArrowDown, tint = Color.White) { if (fullscreen) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else vm.minimizePlayer() }
-                if (fullscreen) Column(Modifier.weight(1f).padding(start = 4.dp, top = 6.dp, end = 8.dp)) {
-                    Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (video.author.isNotBlank()) Text(video.author, color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            PlayerSurface(vm, Modifier.fillMaxSize(), controls = false, onPlayerView = onPlayerView,
+                captionBottomInset = if (!controlsVisible) 16.dp else if (fullscreen) 88.dp else 40.dp)
+            val playing by PlaybackService.playing.collectAsStateWithLifecycle()
+            val playbackError by PlaybackService.playbackError.collectAsStateWithLifecycle()
+            if (vm.streamError == null && (vm.streamInfo == null || playbackError == null)) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - minimizeProgressProvider() * 7f).coerceIn(0f, 1f) }) {
+                    WatchPlayerControls(player, playing, fullscreen, video.url,
+                        videoTitle = video.title, videoAuthor = video.author,
+                        canGoPrevious = vm.playlistPosition > 0,
+                        canGoNext = (vm.playlistPosition >= 0 && vm.playlistPosition + 1 < vm.playlistQueue.size) || related.any { it.kind == ItemKind.VIDEO && !it.short },
+                        onPrevious = vm::playPreviousVideo, onNext = vm::playNextVideo,
+                        onMinimize = { if (fullscreen) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else onMinimize() },
+                        onSettings = { showPlayerSettings = true }, onPictureInPicture = { activity.pictureInPicture() },
+                        onFullscreen = { activity.requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE },
+                        onVisibility = { controlsVisible = it })
                 }
-                Row {
-                    IconAction("Player settings", Icons.Outlined.Settings, tint = Color.White) { showPlayerSettings = true }
-                    IconAction("Picture in picture", Icons.Outlined.PictureInPictureAlt, tint = Color.White) { activity.pictureInPicture() }
-                    IconAction(if (fullscreen) "Exit fullscreen" else "Fullscreen", if (fullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen, tint = Color.White) { activity.requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
-                }
+            } else {
+                IconAction(if (fullscreen) "Exit fullscreen" else "Minimize video", if (fullscreen) Icons.AutoMirrored.Outlined.ArrowBack else Icons.Outlined.KeyboardArrowDown,
+                    Modifier.align(Alignment.TopStart), tint = Color.White) { if (fullscreen) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else onMinimize() }
             }
             if (fullscreen && controlsVisible) {
-                val liked = vm.library.liked.any { it.url == video.url }
-                val saved = vm.library.saved.any { it.url == video.url }
-                Row(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 88.dp)
+                val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
+                val liked = vm.library.liked.any { canonicalVideoUrl(it.url) == videoId }
+                val saved = vm.library.saved.any { canonicalVideoUrl(it.url) == videoId }
+                Row(Modifier.align(Alignment.BottomStart).padding(start = fullscreenSideInset, bottom = 8.dp)
                     .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .65f)),
                     verticalAlignment = Alignment.CenterVertically) {
                     IconAction(if (liked) "Unlike video" else "Like video", Icons.Outlined.ThumbUp, tint = if (liked) RivuTokens.Red else Color.White) { vm.toggleLike(video) }
-                    IconAction("Open comments", Icons.AutoMirrored.Outlined.Comment, tint = Color.White) { showComments = true; vm.loadComments() }
-                    IconAction(if (saved) "Remove from Watch later" else "Save to Watch later", if (saved) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.PlaylistAdd, tint = Color.White) { vm.toggleSave(video) }
-                    IconAction("Share video", Icons.AutoMirrored.Outlined.Reply, tint = Color.White) { shareVideo(context, video) }
+                    IconAction("Open comments", RivuIcons.Comment, tint = Color.White) { showComments = true; vm.loadComments() }
+                    IconAction(if (saved) "Remove from Watch later" else "Save to Watch later", RivuIcons.Bookmark, tint = if (saved) RivuTokens.DarkRed else Color.White) { vm.toggleSave(video) }
+                    IconAction("Share video", RivuIcons.Share, tint = Color.White) { shareVideo(context, video) }
+                    IconAction("More video options", Icons.Outlined.MoreVert, tint = Color.White) { vm.menuVideo = video }
                 }
             }
         }
-        if (!fullscreen) LazyColumn(Modifier.fillMaxSize().testTag("watch-details"), state = listState) {
-            item {
+        if (!fullscreen) LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - minimizeProgressProvider() * 16f).coerceIn(0f, 1f) }.testTag("watch-details"), state = listState) {
+            item(key = "watch-title", contentType = "watch-title") {
                 Column(Modifier.fillMaxWidth().clickable { showDescription = true }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.Top) {
                         Text(video.title, Modifier.weight(1f), fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
@@ -199,7 +290,7 @@ import kotlin.math.abs
                     if (vm.playlistPosition >= 0) Text("Playlist · ${vm.playlistPosition + 1} of ${vm.playlistQueue.size}", Modifier.padding(top = 4.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            item {
+            item(key = "watch-channel", contentType = "watch-channel") {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(enabled = video.authorUrl.isNotBlank()) {
                         vm.openChannel(video.authorUrl, video.author)
@@ -210,47 +301,65 @@ import kotlin.math.abs
                             if ((info?.uploaderSubscriberCount ?: -1) >= 0) Text("${compactCount(info!!.uploaderSubscriberCount)} subscribers", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    val subscribed = vm.library.subscriptions.any { it.url == video.authorUrl }
-                    Button({ vm.subscribe(Subscription(video.authorUrl, video.author, video.avatar)) }, enabled = video.authorUrl.isNotBlank(),
+                    val targetChannel = channelId(video.authorUrl) ?: canonicalChannelUrl(video.authorUrl)
+                    val subscribed = vm.library.subscriptions.any { (channelId(it.url) ?: canonicalChannelUrl(it.url)) == targetChannel }
+                    Button({ vm.subscribe(Subscription(canonicalChannelUrl(video.authorUrl), video.author, video.avatar)) }, enabled = video.authorUrl.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(containerColor = if (subscribed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.onSurface,
                             contentColor = if (subscribed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface)) { Text(if (subscribed) "Subscribed" else "Subscribe", fontSize = 13.sp) }
                 }
             }
-            item {
+            item(key = "watch-actions", contentType = "watch-actions") {
+                val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val liked = vm.library.liked.any { it.url == video.url }
+                    val liked = vm.library.liked.any { canonicalVideoUrl(it.url) == videoId }
                     ActionPill(if (liked) "Liked locally" else if ((info?.likeCount ?: -1) >= 0) compactCount(info!!.likeCount) else "Like", Icons.Outlined.ThumbUp, liked) { vm.toggleLike(video) }
                     ActionPill("Share", Icons.AutoMirrored.Outlined.Reply) { shareVideo(context, video) }
                     ActionPill("Download", Icons.Outlined.Download) { vm.prepareDownload(video) }
-                    val saved = vm.library.saved.any { it.url == video.url }
+                    val saved = vm.library.saved.any { canonicalVideoUrl(it.url) == videoId }
                     ActionPill(if (saved) "Saved" else "Save", if (saved) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.PlaylistAdd, saved) { vm.toggleSave(video) }
                     ActionPill("Playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) { vm.playlistVideo = video }
                 }
             }
-            item {
+            item(key = "watch-comments", contentType = "watch-comments") {
                 Column(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { showComments = true; vm.loadComments() }.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Text("Comments", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Icon(Icons.Outlined.UnfoldMore, null, Modifier.size(20.dp)) }
                     val preview = vm.comments.items.firstOrNull()
                     if (preview != null) Row(Modifier.padding(top = RivuTokens.SpaceSmall), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(preview.avatar, preview.author, Modifier.size(24.dp))
+                        Avatar(preview.avatar, preview.author, size = 24.dp)
                         Text(remember(preview.text) { HtmlCompat.fromHtml(preview.text, HtmlCompat.FROM_HTML_MODE_LEGACY).toString() },
                             maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, lineHeight = 18.sp)
                     } else Text(if (vm.comments.loading) "Loading comments…" else "See what people are saying",
                         Modifier.padding(top = RivuTokens.SpaceSmall), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            item { HorizontalDivider(); Text("Up next", Modifier.padding(16.dp), fontWeight = FontWeight.SemiBold) }
+            item(key = "up-next-header", contentType = "section-header") { HorizontalDivider(); Text("Up next", Modifier.padding(16.dp), fontWeight = FontWeight.SemiBold) }
             items(related, key = { it.url }, contentType = { it.kind }) { item -> VideoCard(item, { vm.open(item) }, { vm.openChannel(item.authorUrl, item.author) }, { vm.menuVideo = item }, sharperThumbnail = true) }
-            if (vm.upNextLoading) item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) } }
-            else if (vm.upNextError != null) item { TextButton(onClick = { vm.moreUpNext(retry = true) }, modifier = Modifier.fillMaxWidth()) { Text("Retry loading suggestions") } }
-            else if (vm.upNextHasMore) item { TextButton(onClick = { vm.moreUpNext() }, modifier = Modifier.fillMaxWidth()) { Text("Load more suggestions") } }
-            else if (related.isEmpty() && !vm.streamLoading) item { Text("No related videos are available for this video.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (vm.upNextLoading) item(key = "up-next-loading", contentType = "loading") { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) } }
+            else if (vm.upNextError != null) item(key = "up-next-error", contentType = "action") { TextButton(onClick = { vm.moreUpNext(retry = true) }, modifier = Modifier.fillMaxWidth()) { Text("Retry loading suggestions") } }
+            else if (vm.upNextHasMore) item(key = "up-next-more", contentType = "action") { TextButton(onClick = { vm.moreUpNext() }, modifier = Modifier.fillMaxWidth()) { Text("Load more suggestions") } }
+            else if (related.isEmpty() && !vm.streamLoading) item(key = "up-next-empty", contentType = "empty") { Text("No related videos are available for this video.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+    }
+    if (onTheGo) OnTheGoScreen(video, player, vm::playNextVideo) { onTheGo = false }
+    if (locked) {
+        Box(Modifier.fillMaxSize().clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null,
+            onClickLabel = "Show unlock control",
+        ) { unlockPrompt = true }, contentAlignment = Alignment.Center) {
+            if (unlockPrompt) Button(onClick = { locked = false; unlockPrompt = false }) {
+                Icon(RivuIcons.Lock, null); Spacer(Modifier.width(8.dp)); Text("Tap to unlock")
+            }
+        }
+    }
     }
     if (showComments) CommentsSheet(vm) { showComments = false }
     if (showPlayerSettings) {
-        val options = remember(info) { info?.let { PlaybackSources(it).qualities }.orEmpty() }
-        PlayerSettingsSheet(vm.quality, vm.qualityMode, options, player, vm::chooseQuality) { showPlayerSettings = false }
+        val sources = remember(info) { info?.let(::PlaybackSources) }
+        PlayerSettingsSheet(vm.quality, vm.qualityMode, sources?.qualities.orEmpty(), player, vm::chooseQuality,
+            dismiss = { showPlayerSettings = false }, audioChoices = sources?.audioChoices.orEmpty(),
+            selectedAudioId = vm.audioTrackId, onAudio = vm::chooseAudioTrack,
+            onLock = { locked = true; unlockPrompt = true }, onTheGo = { onTheGo = true })
     }
     if (showDescription) ContentSheet("Description", { showDescription = false }) {
         Text(video.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -264,7 +373,7 @@ import kotlin.math.abs
         if (video.author.isNotBlank()) Row(Modifier.fillMaxWidth().padding(top = 20.dp).clickable(enabled = video.authorUrl.isNotBlank()) {
             showDescription = false; vm.openChannel(video.authorUrl, video.author)
         }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Avatar(video.avatar, video.author, Modifier.size(44.dp))
+            Avatar(video.avatar, video.author, size = 44.dp)
             Column(Modifier.weight(1f)) {
                 Text(video.author, fontWeight = FontWeight.SemiBold)
                 if ((info?.uploaderSubscriberCount ?: -1) >= 0) Text("${compactCount(info!!.uploaderSubscriberCount)} subscribers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

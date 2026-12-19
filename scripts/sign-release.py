@@ -35,10 +35,10 @@ if java_home:
 if not keystore.exists():
     subprocess.run([keytool, "-genkeypair", "-keystore", str(keystore), "-storetype", "PKCS12", "-alias", "rivu",
                     "-keyalg", "RSA", "-keysize", "3072", "-sigalg", "SHA256withRSA", "-validity", "10000",
-                    "-dname", "CN=Revu local builds", "-storepass:env", "RIVU_SIGN_PASSWORD", "-keypass:env", "RIVU_SIGN_PASSWORD"], check=True, env=env)
+                    "-dname", "CN=Rivu local builds", "-storepass:env", "RIVU_SIGN_PASSWORD", "-keypass:env", "RIVU_SIGN_PASSWORD"], check=True, env=env)
     keystore.chmod(0o600)
 version = re.search(r'versionName = "([^\"]+)"', (root / "app/build.gradle.kts").read_text()).group(1)
-out = root / f"dist/revu-{version}.apk"
+out = root / f"dist/rivu-{version}.apk"
 out.parent.mkdir(exist_ok=True)
 subprocess.run([str(signer), "sign", "--ks", str(keystore), "--ks-key-alias", "rivu", "--ks-pass", "env:RIVU_SIGN_PASSWORD",
                 "--key-pass", "env:RIVU_SIGN_PASSWORD", "--out", str(out), str(apk)], env=env, check=True)

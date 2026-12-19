@@ -51,7 +51,7 @@ class SearchFiltersTest {
         val channel = Video("channel", "Channel", duration = -1, kind = ItemKind.CHANNEL)
         assertEquals(listOf(live), searchItemsForType(listOf(replay, channel, unknownDuration, live), "live"))
         assertEquals(true, Route(RouteKind.HOME, "live now", "Live").isLiveDiscovery())
-        assertEquals("NASA live", searchTermForRoute(Route(RouteKind.SEARCH, "NASA", filter = "live")))
+        assertEquals("NASA", searchTermForRoute(Route(RouteKind.SEARCH, "NASA", filter = "live")))
         assertEquals("NASA LIVE", searchTermForRoute(Route(RouteKind.SEARCH, "NASA LIVE", filter = "live")))
     }
 

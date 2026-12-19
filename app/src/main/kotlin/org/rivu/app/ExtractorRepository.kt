@@ -60,7 +60,7 @@ class ExtractorDownloader : Downloader() {
         }
         val body = request.dataToSend()?.toRequestBody(null)
             ?: if (request.httpMethod() in listOf("POST", "PUT", "PATCH")) byteArrayOf().toRequestBody(null) else null
-        val call = client.newCall(builder.method(request.httpMethod(), body).build())
+        val call = (backgroundClient.get() ?: client).newCall(builder.method(request.httpMethod(), body).build())
         val calls = extractionCalls.get()
         calls?.register(call)
         try { call.execute().use { response ->
@@ -74,35 +74,52 @@ data class ShortsCursor(val tab: ListLinkHandler, val page: Page, val creator: S
 data class FeedCursor(val page: Page?, val query: SearchQueryHandler? = null, val tab: ListLinkHandler? = null, val playlistUrl: String? = null, val shortsOnly: Boolean = false, val liveOnly: Boolean = false, val shortsTabs: List<ShortsCursor> = emptyList(), val creator: Subscription? = null)
 data class FeedResult(val state: FeedState, val cursor: FeedCursor?)
 internal fun searchTermForRoute(route: Route): String {
-    val term = if (route.kind == RouteKind.HOME) route.value.ifBlank { "popular videos" } else route.value
-    return if (route.kind == RouteKind.SEARCH && route.filter == "live" &&
-        !Regex("\\blive\\b", RegexOption.IGNORE_CASE).containsMatchIn(term)) "$term live" else term
+    val term = route.value
+    return term
 }
 class ExtractorRepository(country: String) {
     private val service = ServiceList.YouTube
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val streamPermits = Semaphore(2)
-    private val streams = ExtractionCache<String, StreamInfo>(16, 5 * 60_000, scope)
+    private var region=country
+    // Metadata pages stay valid longer than signed media stream URLs.
+    private val pages = ExtractionCache<Pair<String, Route>, FeedResult>(18, 10 * 60_000, scope)
+    private val streams = ExtractionCache<String, StreamInfo>(16, 3 * 60_000, scope)
     private val suggestionCache = ExtractionCache<String, List<String>>(32, 2 * 60_000, scope)
     fun close() { scope.cancel() }
     fun invalidateStream(url: String) { streams.invalidate(canonicalVideoUrl(url)) }
-    init { NewPipe.init(ExtractorDownloader(), Localization("en", country), ContentCountry(country)) }
-    fun country(value: String) { NewPipe.setPreferredContentCountry(ContentCountry(value)) }
+    init { initNewPipe(country) }
+    fun country(value: String) { region = value; setNewPipeCountry(value) }
 
-    suspend fun first(route: Route, onShortsBatch: suspend (List<Video>) -> Unit = {}): FeedResult = extract {
+    suspend fun first(route: Route, onShortsBatch: suspend (List<Video>) -> Unit = {}): FeedResult {
+        if(route.isLiveDiscovery() || route.kind==RouteKind.SHORTS || backgroundClient.get()!=null) return fetch(route,onShortsBatch)
+        return pages.get(region to route) { fetch(route,onShortsBatch) }
+    }
+    fun invalidatePage(route:Route) { pages.invalidate(region to route) }
+    private suspend fun fetch(route:Route,onShortsBatch:suspend (List<Video>)->Unit):FeedResult=extract {
         when (route.kind) {
             RouteKind.SHORTS -> {
                 // SearchInfo currently omits YouTube's Shorts shelves. Use the
                 // extractor's supported channel Shorts tabs and their real cursors.
-                val defaults = listOf("https://www.youtube.com/@NASA", "https://www.youtube.com/@ZachKing",
-                    "https://www.youtube.com/@MrBeast", "https://www.youtube.com/@NatGeo",
-                    "https://www.youtube.com/@TED", "https://www.youtube.com/@BBC",
-                    "https://www.youtube.com/@DudePerfect", "https://www.youtube.com/@TheDodo")
-                val preferred = route.value.split('|').filter { it.startsWith("https://") }.take(3)
-                val offset = ((System.currentTimeMillis() / 86_400_000L) % defaults.size).toInt()
-                val rotatingDefaults = defaults.drop(offset) + defaults.take(offset)
-                // Keep discovery sources alongside followed/recent creators, even for new users.
-                val sources = (preferred + rotatingDefaults).distinct().take(4)
+                val preferred = route.value.split('|').filter { it.startsWith("https://") }.take(4)
+                // A new installation may have no followed or watched channels yet.
+                // Find creators from public search before falling back to starter channels.
+                val discovered = if (preferred.isEmpty()) cancellableResult {
+                    val query = service.searchQHFactory.fromQuery("short videos", listOf("all"), "")
+                    SearchInfo.getInfo(service, query).relatedItems.mapNotNull { item ->
+                        when (item) {
+                            is StreamInfoItem -> item.uploaderUrl
+                            is ChannelInfoItem -> item.url
+                            else -> null
+                        }
+                    }.filter { it.startsWith("https://") }.distinct().take(3)
+                }.getOrDefault(emptyList()) else emptyList()
+                val starters = listOf(
+                    "https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA",
+                    "https://www.youtube.com/channel/UCsooa4yRKGN_zEE8iknghZA",
+                )
+                val sources = (preferred + discovered + if (preferred.isEmpty()) starters else emptyList()).distinct().take(4)
+                if(sources.isEmpty()) throw IOException("No channels with Shorts were found.")
                 val results = supervisorScope { sources.map { url -> async {
                     val result = cancellableResult {
                         val channel = ChannelInfo.getInfo(service, url)
@@ -117,7 +134,7 @@ class ExtractorRepository(country: String) {
                     result
                 } }.awaitAll() }
                 val successful = results.mapNotNull { it.getOrNull() }
-                if (successful.isEmpty() && route.value.isNotBlank()) return@extract first(route.copy(value = ""), onShortsBatch)
+                if (successful.none{it.second.relatedItems.isNotEmpty()} && route.value.isNotBlank()) return@extract first(route.copy(value = ""), onShortsBatch)
                 if (successful.isEmpty()) throw results.firstNotNullOf { it.exceptionOrNull() }
                 val items = successful.flatMap { (_, info, creator) ->
                     info.relatedItems.mapNotNull(::mapItem).map { it.withCreatorFallback(creator, fromShortsTab = true) }
@@ -132,10 +149,10 @@ class ExtractorRepository(country: String) {
                 val tab = if (route.filter == "about") null else
                     channel.tabs.firstOrNull { it.contentFilters.firstOrNull() == route.filter }
                 val videos = tab?.let { ChannelTabInfo.getInfo(service, it) }
-                val creator = Subscription(channel.url, channel.name, image(channel.avatars, 320))
+                val creator = Subscription(canonicalChannelUrl(channel.url), channel.name, image(channel.avatars, 320))
                 FeedResult(FeedState(items = videos?.relatedItems.orEmpty().mapNotNull(::mapItem).map { if (it.kind == ItemKind.VIDEO) it.withCreatorFallback(creator, fromShortsTab = tab?.contentFilters?.firstOrNull() == "shorts") else it }, hasMore = Page.isValid(videos?.nextPage),
                     title = channel.name, description = channel.description, avatar = image(channel.avatars, 320), banner = image(channel.banners), subscribers = channel.subscriberCount,
-                    channelTabs = available + "about"),
+                    channelTabs = available + "about", channelUrl = creator.url),
                     tab?.let { FeedCursor(videos?.nextPage, tab = it, creator = creator) })
             }
             RouteKind.PLAYLIST -> {
@@ -195,24 +212,73 @@ class ExtractorRepository(country: String) {
         result.first.map { Comment(it.commentId, it.uploaderName, image(it.uploaderAvatars, 96), it.commentText.content, it.likeCount.toLong(), it.textualUploadDate.orEmpty(), it.replyCount, it.replies) } to result.second
     }
     companion object {
+        @Volatile private var newPipeInitialized = false
+        @Volatile private var currentCountry: String? = null
+        private fun initNewPipe(country: String) {
+            if (!newPipeInitialized) {
+                synchronized(this) {
+                    if (!newPipeInitialized) {
+                        NewPipe.init(ExtractorDownloader(), Localization("en", country), ContentCountry(country))
+                        currentCountry = country
+                        newPipeInitialized = true
+                        return
+                    }
+                }
+            }
+            setNewPipeCountry(country)
+        }
+        private fun setNewPipeCountry(country: String) {
+            if (currentCountry != country) {
+                synchronized(this) {
+                    if (currentCountry != country) {
+                        NewPipe.setPreferredContentCountry(ContentCountry(country))
+                        currentCountry = country
+                    }
+                }
+            }
+        }
         fun image(images: List<Image>?, targetHeight: Int = 720): String {
             val candidates = images.orEmpty()
             return (candidates.filter { it.height >= targetHeight }.minByOrNull { it.height }
                 ?: candidates.maxByOrNull { it.height })?.url.orEmpty()
         }
         fun mapItem(item: InfoItem): Video? = when (item) {
-            is StreamInfoItem -> Video(canonicalVideoUrl(item.url), item.name, item.uploaderName.orEmpty(), item.uploaderUrl.orEmpty(), image(item.thumbnails), image(item.uploaderAvatars, 320), if (isLiveStream(item.streamType)) -1 else item.duration.coerceAtLeast(0), item.viewCount, item.textualUploadDate.orEmpty(), (item.isShortFormContent || item.url.contains("/shorts/")), uploadedAt = item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() ?: 0, liveNow = isLiveStream(item.streamType))
+            is StreamInfoItem -> Video(canonicalVideoUrl(item.url), item.name, item.uploaderName.orEmpty(), item.uploaderUrl.orEmpty(), image(item.thumbnails), image(item.uploaderAvatars, 320), if (isLiveStream(item.streamType)) -1 else item.duration.coerceAtLeast(0), item.viewCount, item.textualUploadDate.orEmpty(), (item.isShortFormContent || item.url.contains("/shorts/")), uploadedAt = item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() ?: 0, liveNow = isLiveStream(item.streamType), observed=System.currentTimeMillis(),
+                uncertainty=if(item.uploadDate?.isApproximation==true) uncertainty(item.textualUploadDate.orEmpty()) else 0)
             is ChannelInfoItem -> Video(item.url, item.name, thumbnail = image(item.thumbnails), views = item.subscriberCount, kind = ItemKind.CHANNEL)
             is PlaylistInfoItem -> Video(item.url, item.name, item.uploaderName.orEmpty(), thumbnail = image(item.thumbnails), views = item.streamCount, kind = ItemKind.PLAYLIST)
             else -> null
         }
-        fun video(info: StreamInfo) = Video(canonicalVideoUrl(info.url), info.name, info.uploaderName, info.uploaderUrl, image(info.thumbnails), image(info.uploaderAvatars, 320), if (isLiveStream(info.streamType)) -1 else info.duration.coerceAtLeast(0), info.viewCount, info.textualUploadDate.orEmpty(), liveNow = isLiveStream(info.streamType))
+        fun video(info: StreamInfo): Video {
+            val audioLang = info.languageInfo?.language?.takeIf { it.isNotBlank() }
+                ?: info.audioStreams.sortedByDescending { it.audioTrackType == org.schabi.newpipe.extractor.stream.AudioTrackType.ORIGINAL }
+                    .firstNotNullOfOrNull { it.audioLocale?.language?.takeIf(String::isNotBlank) }
+                ?: ""
+            return Video(
+                url = canonicalVideoUrl(info.url),
+                title = info.name,
+                author = info.uploaderName,
+                authorUrl = canonicalChannelUrl(info.uploaderUrl),
+                thumbnail = image(info.thumbnails),
+                avatar = image(info.uploaderAvatars, 320),
+                duration = if (isLiveStream(info.streamType)) -1 else info.duration.coerceAtLeast(0),
+                views = info.viewCount,
+                uploaded = info.textualUploadDate.orEmpty(),
+                short = info.isShortFormContent || info.url.contains("/shorts/"),
+                uploadedAt = info.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() ?: 0,
+                liveNow = isLiveStream(info.streamType),
+                observed = System.currentTimeMillis(),
+                uncertainty = if (info.uploadDate?.isApproximation == true) uncertainty(info.textualUploadDate.orEmpty()) else 0,
+                details = (info.category.orEmpty() + " " + info.tags.orEmpty().take(8).joinToString(" ") + " " + info.description?.content.orEmpty().take(240)).take(400),
+                language = audioLang,
+            )
+        }
     }
 }
 
 internal fun Video.withCreatorFallback(creator: Subscription, fromShortsTab: Boolean = false): Video = copy(
     author = author.ifBlank { creator.name },
-    authorUrl = authorUrl.ifBlank { creator.url },
+    authorUrl = if (channelId(authorUrl) == null && channelId(creator.url) != null) creator.url else authorUrl.ifBlank { creator.url },
     avatar = avatar.ifBlank { creator.avatar },
     short = short || (fromShortsTab && kind == ItemKind.VIDEO),
 )
@@ -220,3 +286,12 @@ internal fun Video.withCreatorFallback(creator: Subscription, fromShortsTab: Boo
 internal inline fun <T> cancellableResult(block: () -> T): Result<T> = try { Result.success(block()) }
 catch (e: CancellationException) { throw e }
 catch (e: Exception) { Result.failure(e) }
+
+// Relative timestamps refer to the extraction instant. Never rebase a saved label.
+private fun uncertainty(label: String): Long = when {
+    label.contains("second", true) || label.contains("ثانية") || label.contains("seconde", true) || label.contains("sekunde", true) -> 1_000L
+    label.contains("minute", true) || label.contains("دقيقة") || label.contains("دقائق") -> 60_000L
+    label.contains("hour", true) || label.contains("ساعة") || label.contains("ساعات") || label.contains("heure", true) || label.contains("stunde", true) -> HOUR
+    label.contains("day", true) || label.contains("yesterday", true) || label.contains("يوم") || label.contains("أيام") || label.contains("أمس") || label.contains("jour", true) || label.contains("hier", true) || label.contains("tag", true) || label.contains("gestern", true) -> 24 * HOUR
+    else -> 8 * 24 * HOUR
+}

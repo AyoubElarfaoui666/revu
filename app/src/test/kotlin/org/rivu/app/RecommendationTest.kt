@@ -5,6 +5,21 @@ import org.junit.Test
 
 class RecommendationTest {
     private fun video(id: String, channel: String, title: String, short: Boolean = false) = Video(id, title, authorUrl = channel, short = short)
+    @Test fun mutedCreatorsAndAbandonedVideosDoNotSeedDiscovery() {
+        val now = 100 * 86_400_000L
+        val channel = "https://www.youtube.com/channel/UC1234567890123456789012"
+        val id = channel.substringAfterLast('/')
+        val muted = video("muted", channel, "Manhua chapter")
+        val abandoned = video("abandoned", "creator", "Cooking recipe")
+        val profile = LibraryData(history = listOf(muted, abandoned), liked = listOf(muted),
+            subscriptions = listOf(Subscription(channel, "Muted creator", "")),
+            signals = listOf(ViewSignal(muted.url, 90_000, now), ViewSignal(abandoned.url, 90_000, now, abandoned = true)),
+            prefs = Preferences(muted = setOf(id)))
+        assertTrue(RecommendationEngine.seeds(profile, false, now).isEmpty())
+        assertTrue(RecommendationEngine.discoveryChannelUrls(profile, now).isEmpty())
+        assertTrue(RecommendationEngine.dynamicTopics(profile, now).isEmpty())
+        assertTrue(RecommendationEngine.dynamicTopics(profile.copy(prefs = Preferences()), now).contains("Manhua"))
+    }
     @Test fun meaningfulRewatchReversesAccidentalSkipButNotAnExplicitDismissal() {
         val short = video("short", "creator", "An interesting clip", true)
         val skipped = recordWatchSignal(short, null, 800, 800, true, 10)
@@ -33,20 +48,16 @@ class RecommendationTest {
         assertEquals(fresh, RecommendationEngine.rank(listOf(seen, fresh), profile, false).first())
         assertTrue(RecommendationEngine.rank(listOf(skipped), profile, true).isEmpty())
     }
-    @Test fun channelDiversityPreservesAllUniqueCandidates() {
+    @Test fun channelDiversityStopsBeforeUnavoidableRepeat() {
         val candidates = (0..8).map { video("a$it", "a", "Space") } + (0..4).map { video("b$it", "b", "Space") }
         val ranked = RecommendationEngine.rank(candidates + candidates.first(), LibraryData(), false)
-        assertEquals(candidates.map { it.url }.toSet(), ranked.map { it.url }.toSet())
+        assertEquals(11,ranked.distinctBy{it.url}.size)
+        assertTrue(ranked.zipWithNext().none{it.first.authorUrl==it.second.authorUrl})
         assertNotEquals(ranked[1].authorUrl, ranked[2].authorUrl)
     }
-    @Test fun diversityUsesCreatorNameWhenAChannelUrlIsMissing() {
-        val candidates = (0..3).map { Video("a$it", "Clip", author = "Creator A", short = true) } +
-            (0..2).map { Video("b$it", "Clip", author = "Creator B", short = true) }
-        val ranked = RecommendationEngine.rank(candidates, LibraryData(), true)
-        assertEquals("Creator A", ranked[0].author)
-        assertEquals("Creator A", ranked[1].author)
-        assertEquals("Creator B", ranked[2].author)
-        assertEquals(candidates.size, ranked.size)
+    @Test fun unverifiedChannelIsNotARecommendation() {
+        val candidate=Video("https://youtu.be/01234567890","Clip",author="Creator A",short=true,uploadedAt=1234567)
+        assertTrue(FeedPolicy(LibraryData(),Route(RouteKind.SHORTS),1234567).filter(listOf(candidate)).isEmpty())
     }
     @Test fun shortViewingDoesNotSeedLongVideoInterests() {
         val short = video("s", "creator", "Strange trend", true)

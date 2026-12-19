@@ -19,6 +19,34 @@ import org.junit.Test
 class FloatingPlayerJourneyTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    @Test fun shortDragReturnsToWatchAndLongDragMinimizes() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var model: RivuViewModel
+            scenario.onActivity { model = ViewModelProvider(it)[RivuViewModel::class.java] }
+            compose.waitUntil(15_000) { model.libraryReady }
+            scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+            compose.waitUntil(10_000) {
+                var portrait = false
+                scenario.onActivity { portrait = it.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT }
+                portrait
+            }
+            scenario.onActivity { model.openVideo(Video("https://example.org/drag-fixture", "Drag fixture")) }
+            compose.waitUntil(5_000) { model.watchExpanded }
+            val watch = compose.onNodeWithTag("watch-player")
+            val original = watch.fetchSemanticsNode().boundsInRoot
+            watch.performTouchInput { swipe(start = center, end = center + Offset(0f, height * .18f), durationMillis = 400) }
+            compose.waitForIdle()
+            assertTrue("A short drag should settle back to the watch screen", model.watchExpanded && !model.miniPlayerVisible)
+            assertEquals(original.width, watch.fetchSemanticsNode().boundsInRoot.width, 3f)
+
+            watch.performTouchInput { swipe(start = Offset(width * .5f, height * .15f), end = Offset(width * .5f, height * .9f), durationMillis = 600) }
+            compose.waitUntil(5_000) { model.miniPlayerVisible && !model.watchExpanded }
+            compose.onNodeWithTag("expand-mini-player").assertIsDisplayed().performClick()
+            compose.waitUntil(5_000) { model.watchExpanded && !model.miniPlayerVisible }
+            scenario.onActivity { model.closePlayer() }
+        }
+    }
+
     @Test fun backMinimizesAndDraggingSnapsAcrossAllFourCorners() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var model: RivuViewModel

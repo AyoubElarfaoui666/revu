@@ -18,15 +18,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
 object RivuTokens {
-    val Red = Color(0xFFFF0000) // ux:ignore — canonical token definition
+    val Red = Color(0xFFFF0033) // ux:ignore — YouTube-style progress red
     val ActionRed = Color(0xFFC80000) // ux:ignore — canonical token definition
-    val DarkRed = Color(0xFFFF7C7C) // ux:ignore — canonical token definition
+    val DarkRed = Color(0xFFFF0033) // ux:ignore — canonical token definition
     val White = Color.White
     val Ink = Color(0xFF0F0F0F) // ux:ignore — canonical token definition
     val Muted = Color(0xFF606060) // ux:ignore — canonical token definition
     val Night = Color(0xFF0F0F0F) // ux:ignore — canonical token definition
-    val NightSurface = Color(0xFF202020) // ux:ignore — canonical token definition
-    val NightMuted = Color(0xFFB4B4B4) // ux:ignore — canonical token definition
+    val NightSurface = Color(0xFF212121) // ux:ignore — canonical token definition
+    val NightChip = Color(0xFF272727) // ux:ignore — canonical token definition
+    val NightText = Color(0xFFF1F1F1) // ux:ignore — canonical token definition
+    val NightMuted = Color(0xFFAAAAAA) // ux:ignore — canonical token definition
     val Chip = Color(0xFFF2F2F2) // ux:ignore — canonical token definition
     val NightDivider = Color(0xFF3F3F3F) // ux:ignore — canonical token definition
     val Divider = Color(0xFFE5E5E5) // ux:ignore — canonical token definition
@@ -39,32 +41,38 @@ object RivuTokens {
     val Avatar = 36.dp
     val Corner = 12.dp
 }
+private val DarkColors = darkColorScheme(
+    primary = RivuTokens.NightText, onPrimary = RivuTokens.Ink,
+    background = RivuTokens.Night, onBackground = RivuTokens.NightText,
+    surface = RivuTokens.Night, onSurface = RivuTokens.NightText,
+    surfaceVariant = RivuTokens.NightChip, onSurfaceVariant = RivuTokens.NightMuted,
+    outlineVariant = RivuTokens.NightDivider, secondaryContainer = RivuTokens.NightChip,
+    secondary = RivuTokens.NightMuted, onSecondaryContainer = RivuTokens.NightText, surfaceTint = Color.Transparent,
+    surfaceContainerLowest = RivuTokens.Night, surfaceContainerLow = RivuTokens.NightSurface,
+    surfaceContainer = RivuTokens.NightSurface, surfaceContainerHigh = RivuTokens.NightSurface,
+    surfaceContainerHighest = RivuTokens.NightDivider, outline = RivuTokens.NightMuted,
+)
+
+private val LightColors = lightColorScheme(
+    primary = RivuTokens.ActionRed, onPrimary = RivuTokens.White,
+    background = RivuTokens.White, onBackground = RivuTokens.Ink,
+    surface = RivuTokens.White, onSurface = RivuTokens.Ink,
+    surfaceVariant = RivuTokens.Chip, onSurfaceVariant = RivuTokens.Muted,
+    outlineVariant = RivuTokens.Divider, secondaryContainer = RivuTokens.Chip,
+    secondary = RivuTokens.Muted, onSecondaryContainer = RivuTokens.Ink, surfaceTint = Color.Transparent,
+    surfaceContainerLowest = RivuTokens.White, surfaceContainerLow = RivuTokens.Chip,
+    surfaceContainer = RivuTokens.Chip, surfaceContainerHigh = RivuTokens.Chip,
+    surfaceContainerHighest = RivuTokens.Divider, outline = RivuTokens.Muted,
+)
+
+private val RivuTypography = Typography().let { t ->
+    t.copy(bodyLarge = t.bodyLarge.copy(fontFamily = FontFamily.SansSerif), bodyMedium = t.bodyMedium.copy(fontFamily = FontFamily.SansSerif))
+}
+
 @Composable fun RivuTheme(theme: String, content: @Composable () -> Unit) {
     val dark = theme == "dark" || theme == "system" && isSystemInDarkTheme()
-    val colors = if (dark) darkColorScheme(
-        primary = RivuTokens.DarkRed, onPrimary = RivuTokens.Ink,
-        background = RivuTokens.Night, onBackground = RivuTokens.White,
-        surface = RivuTokens.Night, onSurface = RivuTokens.White,
-        surfaceVariant = RivuTokens.NightSurface, onSurfaceVariant = RivuTokens.NightMuted,
-        outlineVariant = RivuTokens.NightDivider, secondaryContainer = RivuTokens.NightSurface,
-        secondary = RivuTokens.NightMuted, onSecondaryContainer = RivuTokens.White, surfaceTint = Color.Transparent,
-        surfaceContainerLowest = RivuTokens.Night, surfaceContainerLow = RivuTokens.NightSurface,
-        surfaceContainer = RivuTokens.NightSurface, surfaceContainerHigh = RivuTokens.NightSurface,
-        surfaceContainerHighest = RivuTokens.NightDivider, outline = RivuTokens.NightMuted,
-    ) else lightColorScheme(
-        primary = RivuTokens.ActionRed, onPrimary = RivuTokens.White,
-        background = RivuTokens.White, onBackground = RivuTokens.Ink,
-        surface = RivuTokens.White, onSurface = RivuTokens.Ink,
-        surfaceVariant = RivuTokens.Chip, onSurfaceVariant = RivuTokens.Muted,
-        outlineVariant = RivuTokens.Divider, secondaryContainer = RivuTokens.Chip,
-        secondary = RivuTokens.Muted, onSecondaryContainer = RivuTokens.Ink, surfaceTint = Color.Transparent,
-        surfaceContainerLowest = RivuTokens.White, surfaceContainerLow = RivuTokens.Chip,
-        surfaceContainer = RivuTokens.Chip, surfaceContainerHigh = RivuTokens.Chip,
-        surfaceContainerHighest = RivuTokens.Divider, outline = RivuTokens.Muted,
-    )
-    MaterialTheme(colorScheme = colors, typography = Typography().let { t ->
-        t.copy(bodyLarge = t.bodyLarge.copy(fontFamily = FontFamily.SansSerif), bodyMedium = t.bodyMedium.copy(fontFamily = FontFamily.SansSerif))
-    }) {
+    val colors = if (dark) DarkColors else LightColors
+    MaterialTheme(colorScheme = colors, typography = RivuTypography) {
         // Some screens are drawn over the Scaffold instead of inside a Surface.
         CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
     }

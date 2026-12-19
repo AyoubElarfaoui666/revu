@@ -3,6 +3,8 @@ package org.rivu.app
 import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import androidx.activity.ComponentActivity
@@ -14,13 +16,17 @@ import androidx.compose.runtime.*
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+private val sharedYoutubeRegex = Regex("https?://(?:www\\.|m\\.|music\\.)?(?:youtube\\.com|youtu\\.be)/[^\\s]+", RegexOption.IGNORE_CASE)
+
 class MainActivity : ComponentActivity() {
     private val model: RivuViewModel by viewModels()
     var inPip by mutableStateOf(false); private set
+    private var pipEnabled = false
+    private var pipSourceRect: Rect? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
             ReportDrawnWhen { model.libraryReady }
             RivuTheme(model.library.theme) {
@@ -40,31 +46,49 @@ class MainActivity : ComponentActivity() {
         }
         if (savedInstanceState == null) receive(intent)
     }
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) model.semantic.trim()
+    }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); receive(intent) }
     private fun receive(intent: Intent?) {
         val url = if (intent?.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT) else intent?.dataString
         if (!url.isNullOrBlank()) {
-            val link = Regex("https://(?:www\\.|m\\.)?(?:youtube\\.com|youtu\\.be)/[^\\s]+").find(url)?.value
+            val raw = sharedYoutubeRegex.find(url)?.value?.trimEnd('.', ',', ';', '!', '?', ')', ']', '>', '"', '\'')
+            val link = raw?.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
             if (link != null) model.openLinkWhenReady(link) else model.notice = "Open a YouTube video, channel, or playlist link."
         }
     }
+    fun updatePipSourceRect(rect: Rect?) {
+        if (pipSourceRect == rect) return
+        pipSourceRect = rect
+        if (pipEnabled) updateAutomaticPictureInPicture(true)
+    }
+    private fun buildPipParams(autoEnter: Boolean): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+        pipSourceRect?.takeIf { !it.isEmpty }?.let { rect -> builder.setSourceRectHint(rect) }
+        if (Build.VERSION.SDK_INT >= 31) {
+            if (autoEnter) builder.setAutoEnterEnabled(true) else builder.setAutoEnterEnabled(false)
+            builder.setSeamlessResizeEnabled(true)
+        }
+        return builder.build()
+    }
     fun pictureInPicture() {
         if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-            val entered = runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }.getOrDefault(false)
-            if (!entered) model.notice = "Allow picture-in-picture for Revu in Android settings."
+            val entered = runCatching { enterPictureInPictureMode(buildPipParams(pipEnabled)) }.getOrDefault(false)
+            if (!entered) model.notice = "Allow picture-in-picture for Rivu in Android settings."
         } else model.notice = "Picture-in-picture isn’t available on this device."
     }
     private fun updateAutomaticPictureInPicture(enabled: Boolean) {
-        if (android.os.Build.VERSION.SDK_INT >= 31 && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-            runCatching {
-                setPictureInPictureParams(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(enabled).build())
-            }
+        pipEnabled = enabled
+        if (Build.VERSION.SDK_INT >= 31 && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            runCatching { setPictureInPictureParams(buildPipParams(enabled)) }
         }
     }
     @Deprecated("Used for picture-in-picture on Android 8–11")
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (android.os.Build.VERSION.SDK_INT < 31 && model.selected?.short == false && PlaybackService.player.value != null) pictureInPicture()
+        if (Build.VERSION.SDK_INT < 31 && model.selected?.short == false && PlaybackService.player.value != null) pictureInPicture()
     }
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig); inPip = isInPictureInPictureMode
@@ -72,11 +96,16 @@ class MainActivity : ComponentActivity() {
     private var resumeShort = false
     override fun onStart() {
         super.onStart()
+        model.discovery.foregroundBrowsing = true
+        model.discovery.recordUserActivity()
+        model.recheck()
         if (resumeShort && model.selected?.short == true && model.route.kind == RouteKind.SHORTS) PlaybackService.player.value?.play()
         resumeShort = false
     }
     override fun onStop() {
+        model.discovery.foregroundBrowsing = false
         model.savePosition()
+        if (model.libraryReady) model.discovery.scheduleAiPreparation(model.library, checkSoon = true)
         if (model.selected?.short == true && !inPip) {
             resumeShort = PlaybackService.player.value?.isPlaying == true
             PlaybackService.player.value?.pause()

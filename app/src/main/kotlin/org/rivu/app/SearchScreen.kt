@@ -45,7 +45,9 @@ import kotlinx.coroutines.delay
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(vm.query) { vm.clearSuggestions(); delay(250); vm.suggest(vm.query) }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        .statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction("Close search", Icons.AutoMirrored.Outlined.ArrowBack) { keyboard?.hide(); vm.searchOpen = false }
             Row(Modifier.weight(1f).height(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), verticalAlignment = Alignment.CenterVertically) {
@@ -56,7 +58,7 @@ import kotlinx.coroutines.delay
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); vm.search() }),
                     decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) {
-                        if (vm.query.isEmpty()) Text("Search Revu", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (vm.query.isEmpty()) Text("Search Rivu", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         inner()
                     } })
                 if (vm.query.isNotEmpty()) IconAction("Clear search", Icons.Outlined.Close, Modifier.size(40.dp)) { vm.query = "" }
@@ -67,7 +69,7 @@ import kotlinx.coroutines.delay
                 try {
                     voiceSearch.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Search Revu")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Search Rivu")
                         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                     })
                 } catch (_: ActivityNotFoundException) {
@@ -78,7 +80,7 @@ import kotlinx.coroutines.delay
             }
         }
         // Keep matching history available while typing, before remote suggestions arrive.
-        val matchingHistory = vm.library.searches.filter { it.contains(vm.query.trim(), ignoreCase = true) }
+        val matchingHistory = vm.library.searches.takeUnless { vm.library.prefs.privateMode }.orEmpty().filter { it.contains(vm.query.trim(), ignoreCase = true) }
         val remoteSuggestions = if (vm.query.isBlank()) emptyList() else vm.suggestions
         val suggestions = (matchingHistory.map { it to true } + remoteSuggestions.map { it to false })
             .distinctBy { it.first.lowercase() }
@@ -96,7 +98,7 @@ import kotlinx.coroutines.delay
                     }
                 }
             }
-            if (vm.query.isBlank() && suggestions.isEmpty()) item { EmptyState("What would you like to watch?", "Search by title, topic, or channel. You can also paste a YouTube link.", Icons.Outlined.Search) }
+            if (vm.query.isBlank() && suggestions.isEmpty()) item(key = "search-empty", contentType = "empty") { EmptyState("What would you like to watch?", "Search by title, topic, or channel. You can also paste a YouTube link.", Icons.Outlined.Search) }
         }
     }
     searchToRemove?.let { term ->

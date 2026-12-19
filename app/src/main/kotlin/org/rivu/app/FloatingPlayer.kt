@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -37,7 +38,7 @@ internal fun playerCorner(x: Float, y: Float, width: Float, height: Float, areaW
 }
 
 @Composable
-fun FloatingPlayerLayer(vm: RivuViewModel) {
+fun FloatingPlayerLayer(vm: RivuViewModel, transitionFrame: ImageBitmap? = null, onFrameConsumed: () -> Unit = {}) {
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 64.dp)) {
         val density = LocalDensity.current
         val layoutDirection = LocalLayoutDirection.current
@@ -94,6 +95,6 @@ fun FloatingPlayerLayer(vm: RivuViewModel) {
                     onDragEnd = { settle(playerCorner(dragPosition.x, dragPosition.y, playerWidth, playerHeight, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())) },
                     onDragCancel = { settle(corner) },
                 )
-            })
+            }, transitionFrame, onFrameConsumed)
     }
 }

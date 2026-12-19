@@ -51,6 +51,31 @@ class PlaybackRecoveryTest {
                     if (!rendered) Thread.sleep(100)
                 }
                 assertTrue("Expected a rendered frame, selected audio and an advancing clock: ${PlaybackService.playbackError.value}", rendered)
+                if(InstrumentationRegistry.getArguments().getString("benchmark")=="true") {
+                    val timings=mutableListOf<Long>()
+                    repeat(20) {
+                        scenario.onActivity {
+                            PlaybackService.markRequest()
+                            PlaybackService.play(it,info,2000)
+                        }
+                        val end=android.os.SystemClock.elapsedRealtime()+15000
+                        while(PlaybackService.firstFrame.value==null && android.os.SystemClock.elapsedRealtime()<end) Thread.sleep(30)
+                        timings.add(requireNotNull(PlaybackService.firstFrame.value).millis)
+                    }
+                    android.util.Log.i("RivuBench","fallback warm ms="+timings.sorted())
+                    scenario.onActivity {
+                        PlaybackService.markRequest()
+                        PlaybackService.play(it,info,1000,playWhenReady=false)
+                    }
+                    Thread.sleep(1500)
+                    scenario.onActivity {
+                        val player=requireNotNull(PlaybackService.player.value)
+                        assertFalse(player.playWhenReady)
+                        assertFalse(player.isPlaying)
+                        player.seekTo(1500)
+                        assertEquals(1500L,player.currentPosition)
+                    }
+                }
             } finally {
                 scenario.onActivity {
                     surface.player = null

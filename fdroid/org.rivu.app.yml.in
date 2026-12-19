@@ -1,0 +1,30 @@
+# Metadata template: replace repository and commit after publishing the source.
+# This is not a submitted or accepted F-Droid recipe.
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+AuthorName: Rivu contributors
+SourceCode: https://YOUR_PUBLIC_SOURCE_REPOSITORY
+IssueTracker: https://YOUR_PUBLIC_SOURCE_REPOSITORY/issues
+Summary: An independent video client powered by NewPipe Extractor
+Description: |-
+  Browse videos, search channels, watch Shorts, read comments, save local playlists,
+  and download available media. No Google account or Google Play Services required.
+  Home uses public discovery; likes, subscriptions, playlists, and history are local.
+  Uses NewPipe Extractor. Not affiliated with YouTube or Google.
+RepoType: git
+Repo: https://YOUR_PUBLIC_SOURCE_REPOSITORY.git
+Builds:
+  - versionName: 0.5.0
+    versionCode: 7
+    commit: REPLACE_WITH_VERIFIED_SOURCE_COMMIT
+    subdir: Rivu
+    rm:
+      - app/src/ai/jniLibs
+    prebuild: echo 'liteOnly=true' >> gradle.properties
+    gradle:
+      - yes
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.5.0
+CurrentVersionCode: 7

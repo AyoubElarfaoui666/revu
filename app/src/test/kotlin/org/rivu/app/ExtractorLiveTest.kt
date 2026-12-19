@@ -16,7 +16,16 @@ class ExtractorLiveTest {
     }
     @After fun close() { if (::repository.isInitialized) repository.close() }
     @Test fun liveSearchPaginatesAndReturnsPlayableVideoDetails() = runBlocking {
-        val first = repository.first(Route(RouteKind.SEARCH, "nature documentary"))
+        val start=System.nanoTime()
+        val route=Route(RouteKind.SEARCH, "nature documentary")
+        val first = repository.first(route)
+        val cold=(System.nanoTime()-start)/1e6
+        val warm=List(20) {
+            val time=System.nanoTime()
+            assertSame(first,repository.first(route))
+            (System.nanoTime()-time)/1e6
+        }.sorted()
+        println("RIVU_SEARCH cold=$cold warm=$warm")
         assertTrue("Search returned videos", first.state.items.any { it.kind == ItemKind.VIDEO })
         assertTrue("Search exposes a next page", first.state.hasMore)
         val second = repository.more(first.cursor!!)
@@ -29,9 +38,9 @@ class ExtractorLiveTest {
         val cachedMs = (System.nanoTime() - cachedStart) / 1_000_000.0
         assertSame("Reopening shares the unexpired extracted details", details, cached)
         println("RIVU_CACHE: cached_stream_ms=$cachedMs")
-        println("RIVU_LIVE: search=${first.state.items.size}, next=${second.state.items.size}, title=${details.name}, combined=${details.videoStreams.size}, separate=${details.videoOnlyStreams.size}, hls=${details.hlsUrl.isNotBlank()}")
+        println("RIVU_LIVE: search=${first.state.items.size}, next=${second.state.items.size}, combined=${details.videoStreams.size}, separate=${details.videoOnlyStreams.size}, hls=${details.hlsUrl.isNotBlank()}")
         val related = details.relatedItems.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>().firstOrNull()
-        println("RIVU_THUMBNAILS: ${related?.thumbnails?.joinToString { "${it.width}x${it.height} ${it.url}" }}")
+        println("RIVU_THUMBNAILS: ${related?.thumbnails?.joinToString { "${it.width}x${it.height}" }}")
     }
     @Test fun liveChannelSearchOpensChannelVideos() = runBlocking {
         val search = repository.first(Route(RouteKind.SEARCH, "NASA", filter = "channels"))
@@ -64,7 +73,7 @@ class ExtractorLiveTest {
         val details = videos.take(8).firstNotNullOfOrNull { video ->
             cancellableResult { repository.stream(video.url) }.fold(
                 onSuccess = { if (it.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM && PlaybackSources(it).candidates("Auto").isNotEmpty()) it else null },
-                onFailure = { failures.add("${video.title}: ${it.message}"); null })
+                onFailure = { failures.add(it.javaClass.simpleName); null })
         }
         assertNotNull("No live candidate could be extracted: ${failures.joinToString()}", details)
         details!!

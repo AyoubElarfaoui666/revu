@@ -69,7 +69,7 @@ internal class ExtractionCache<K, V>(
 internal fun mergeVideos(existing: List<Video>, incoming: List<Video>): List<Video> {
     val seen = HashSet<String>(existing.size + incoming.size)
     return buildList(existing.size + incoming.size) {
-        existing.forEach { if (seen.add(it.url)) add(it) }
-        incoming.forEach { if (seen.add(it.url)) add(it) }
+        existing.forEach { if (seen.add(canonicalVideoUrl(it.url))) add(it) }
+        incoming.forEach { if (seen.add(canonicalVideoUrl(it.url))) add(it) }
     }
 }

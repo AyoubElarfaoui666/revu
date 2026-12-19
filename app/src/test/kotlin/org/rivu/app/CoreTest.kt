@@ -28,6 +28,9 @@ class CoreTest {
     @Test fun shortsAndSharedLinksUseTheSamePlaybackIdentity() {
         val expected = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
         assertEquals(expected, canonicalVideoUrl("https://www.youtube.com/shorts/aqz-KE-bpKQ"))
+        assertEquals(expected, canonicalVideoUrl("https://www.youtube.com/shorts/aqz-KE-bpKQ/"))
+        assertEquals(expected, canonicalVideoUrl("https://www.youtube.com/live/aqz-KE-bpKQ/?si=1"))
+        assertEquals(expected, canonicalVideoUrl("https://www.youtube.com/embed/aqz-KE-bpKQ/"))
         assertEquals(expected, canonicalVideoUrl("https://youtu.be/aqz-KE-bpKQ?si=example"))
         assertEquals(expected, canonicalVideoUrl("https://m.youtube.com/watch?v=aqz-KE-bpKQ&t=10"))
         assertEquals("https://example.com/shorts/aqz-KE-bpKQ", canonicalVideoUrl("https://example.com/shorts/aqz-KE-bpKQ"))

@@ -17,6 +17,7 @@ class ScrollChrome(private val scope: kotlinx.coroutines.CoroutineScope) {
     var enabled = true
     private var target = 0f
     private var snap: kotlinx.coroutines.Job? = null
+    private val animatable = Animatable(0f)
     val connection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             if (enabled && source == NestedScrollSource.UserInput && available.y != 0f) {
@@ -41,9 +42,9 @@ class ScrollChrome(private val scope: kotlinx.coroutines.CoroutineScope) {
     private fun settle() {
         snap?.cancel()
         snap = scope.launch {
-        val destination = target
-        val animation = Animatable(fraction)
-        animation.animateTo(destination, spring(stiffness = 700f)) { fraction = value }
+            val destination = target
+            animatable.snapTo(fraction)
+            animatable.animateTo(destination, spring(stiffness = 700f)) { fraction = value }
         }
     }
 }

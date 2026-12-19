@@ -8,6 +8,9 @@ Revu (previously named Rivu) is licensed GPL-3.0-or-later. See `LICENSE`.
 | TeamNewPipe nanojson (transitive) | e9d656ddb49a412a5a0a5d5ef20ca7ef09549996 | MIT; https://github.com/TeamNewPipe/nanojson |
 | AndroidX Compose, Lifecycle, Core, Activity | see Gradle catalog | Apache-2.0; https://android.googlesource.com/platform/frameworks/support/ |
 | AndroidX Media3 | 1.6.1 | Apache-2.0; https://github.com/androidx/media |
+| AndroidX WorkManager | 2.10.1 | Apache-2.0; https://developer.android.com/jetpack/androidx/releases/work |
+| ONNX Runtime Android | 1.24.3 | MIT; https://github.com/microsoft/onnxruntime |
+| llama.cpp, included in `libbekko.so` | pinned by `native/build.sh` | MIT; https://github.com/ggml-org/llama.cpp |
 | Coil | 2.7.0 | Apache-2.0; https://github.com/coil-kt/coil |
 | OkHttp | 4.12.0 | Apache-2.0; https://github.com/square/okhttp |
 | Kotlin and coroutines | see Gradle catalog / resolved dependencies | Apache-2.0; https://github.com/JetBrains/kotlin |

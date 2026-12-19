@@ -2,66 +2,43 @@
   <img src="assets/revu-banner.svg" alt="Revu — your video space, made personal" width="100%">
 </p>
 
-<p align="center">
-  An independent Android video client for discovering, watching, and keeping track of the content you enjoy.
-</p>
+# Rivu
 
-<p align="center">
-  <a href="https://developer.android.com/"><img alt="Android 8.0 and newer" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white"></a>
-  <a href="https://kotlinlang.org/"><img alt="Built with Kotlin" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white"></a>
-  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/License-GPL--3.0--or--later-lightgrey?style=flat-square"></a>
-  <a href="https://github.com/AyoubElarfaoui666/revu/actions/workflows/android.yml"><img alt="Android CI" src="https://github.com/AyoubElarfaoui666/revu/actions/workflows/android.yml/badge.svg"></a>
-</p>
+Rivu is an independent Android video client for discovering and watching videos, Shorts and live streams. It uses [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), Kotlin, Jetpack Compose and AndroidX Media3. The GitHub repository retains its existing **revu** name. Android 8.0 or newer is required.
 
-Revu brings videos, Shorts, live streams, and your library into one native app. It uses [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) to retrieve public YouTube content and [Media3](https://developer.android.com/media/media3) for playback. No Google account or API key is required.
+## Download
 
-## What you can do
+[Rivu 0.6.2 preview](https://github.com/AyoubElarfaoui666/revu/releases/tag/v0.6.2) includes an installable debug APK. This is a development build, not a release-signed production app. It installs as `org.rivu.app.debug` and appears as **Rivu Study**; Android only permits in-place updates from APKs signed with the same key. The bundled native AI runtimes support `arm64-v8a` and `x86_64`.
 
-| Explore | Watch | Keep |
-| --- | --- | --- |
-| Browse Home, subscriptions, music, topics, and active live streams. | Play videos and Shorts, adjust quality and speed, and use the floating player. | Keep local subscriptions, history, likes, playlists, and Watch later. |
-| Search videos, channels, playlists, Shorts, and live broadcasts. | Read available comments and explore related videos. | Import subscriptions and export your local library as JSON. |
+## Features
 
-Recommendations use a small **on-device, content-based model**. Recent watching, searches, likes, saves, follows, and feedback influence the order; Shorts and long videos have separate viewing profiles. This is independent of YouTube's signed-in recommendations, and your local actions do not change a YouTube account.
+- Browse Home, subscriptions, Music, live videos and topics; search videos, channels and playlists.
+- Watch videos and Shorts, adjust playback quality and speed, use captions when available, and minimize to a floating player.
+- Keep subscriptions, history, likes, Watch later and playlists locally, with JSON library import and export.
+- Receive Rivu-branded notifications when locally subscribed channels publish new videos or Shorts. The first check creates a baseline; Android notification permission is required on Android 13 and later. Polling is subject to system scheduling, network availability and provider limits.
+- Use Lite recommendations by default or choose one of four optional on-device AI modes. AI model weights are downloaded only with user approval; see [AI model setup](AI_MODEL_SETUP.md).
+- Continue loading recommendations from multiple sources. Cached Home results can appear while new candidates are retrieved. Available results depend on the provider and are not guaranteed to be unlimited.
 
-## Get started
+When AI is enabled and its models are installed, bounded background preparation may run on validated, unmetered Wi-Fi with battery above 20% and other power and privacy conditions satisfied. Android can defer these jobs. Background searches are controlled separately by the opt-in Smart Discovery setting. See [privacy and network behavior](PRIVACY_AND_LICENSES.md).
 
-You need **JDK 17**, Android SDK **platform 36**, and **build-tools 36.0.0**. Set `ANDROID_HOME`, or put `sdk.dir=/path/to/Android/Sdk` in an untracked `local.properties` file.
+## Build and test
+
+Install JDK 17, Android SDK platform 36 and build-tools 36.0.0. Set `ANDROID_HOME`, or configure `sdk.dir` in an untracked `local.properties` file.
 
 ```bash
 git clone https://github.com/AyoubElarfaoui666/revu.git
 cd revu
-./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Debug builds use the application ID `org.rivu.app.debug` and display **Revu**. The original `org.rivu.app` namespace and stored data format remain in place for compatibility.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Live extractor tests are opt-in using `RIVU_LIVE_TEST=1`; real model tests require `RIVU_HOST_MODELS` pointing to a directory containing the matching model files. CI does not download optional AI weights. For 0.6.2, 112 JVM tests ran with 7 optional tests skipped and no failures. Real-model tests are explicitly skipped when their assets are absent. Nine player and notification instrumentation tests passed on an Android 15 emulator. Physical-device AI performance and a real new-upload notification remain to be verified.
 
-Run the local unit suite with:
+## Privacy and scope
 
-```bash
-./gradlew :app:testDebugUnitTest
-```
+Your subscriptions, library and recommendation signals are local. Public content, thumbnail, search and playback requests still contact YouTube and its delivery providers. Model downloads contact their configured hosts after approval. Rivu does not sync a Google account, post comments, upload videos or play paid/DRM content, and it does not use YouTube's private recommendation algorithm. Extractor results can change or become unavailable upstream.
 
-Live extractor tests are opt-in because they make network requests:
-
-```bash
-RIVU_LIVE_TEST=1 ./gradlew :app:testDebugUnitTest --tests '*ExtractorLiveTest'
-```
-
-## How discovery works
-
-Home combines public search results, related videos, and a bounded selection of followed or recently watched creators. Subs lists locally followed channels' uploads; Live includes only items the extractor marks as currently broadcasting. Topic feeds can use matching recent interests. Search refinements such as date, duration, Shorts, and Live operate on loaded pages, so they are not a complete catalog-wide filter.
-
-The local library and recommendation signals stay on your device. Public content requests still go to YouTube through the extractor. Some videos, streams, or metadata may be unavailable because of network conditions, regional restrictions, rate limits, or upstream changes. Live chat, account sync, uploads, posting comments, and paid/DRM content are not supported.
-
-## Built with
-
-**Kotlin** · **Jetpack Compose** · **AndroidX Media3** · **NewPipe Extractor** · **Coil** · **OkHttp**
-
-See the [discovery research](docs/discovery-research-2026-12-10.md), [verification notes](docs/verification-2026-12-11.md), and [third-party notices](docs/third-party-notices.md) for implementation details and limitations.
+See the [0.6.2 release notes](RELEASE-NOTES-0.6.2.md), [privacy and license information](PRIVACY_AND_LICENSES.md), and [third-party notices](docs/third-party-notices.md).
 
 ## License
 
-Revu is distributed under [GPL-3.0-or-later](LICENSE). The project retains its original `org.rivu.app` namespace and includes third-party components listed in the [notices](docs/third-party-notices.md).
-
-Revu is an independent project and is not affiliated with YouTube or Google.
+GPL-3.0-or-later; see [LICENSE](LICENSE) and the [third-party notices](docs/third-party-notices.md). Rivu is an independent project and is not affiliated with YouTube or Google.

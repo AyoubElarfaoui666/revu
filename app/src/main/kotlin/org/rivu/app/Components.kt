@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,11 +31,11 @@ import coil.compose.AsyncImage
 @Composable fun IconAction(label: String, icon: ImageVector, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = modifier.size(RivuTokens.Touch)) { Icon(icon, label, Modifier.size(RivuTokens.Icon), tint = tint) }
 }
-@Composable fun Avatar(url: String, name: String, modifier: Modifier = Modifier.size(RivuTokens.Avatar)) {
+@Composable fun Avatar(url: String, name: String, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = RivuTokens.Avatar) {
     val preferred = remember(url) { sharperYouTubeAvatar(url) ?: url }
     var source by remember(url, preferred) { mutableStateOf(preferred) }
     var failed by remember(url) { mutableStateOf(false) }
-    Box(modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         if (source.isNotEmpty() && !failed) AsyncImage(source, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
             onError = { if (source != url) source = url else failed = true })
         else Text(name.take(1).uppercase(), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -70,14 +71,26 @@ import coil.compose.AsyncImage
             state.animateScrollToItem(index)
         }
     }
-    LazyRow(state = state, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().selectableGroup()) {
+    LazyRow(state = state, contentPadding = PaddingValues(start = 2.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth().selectableGroup().testTag("feed-tabs")) {
         items(options, key = { it }, contentType = { "discovery-tab" }) { label ->
             val active = label == selected
-            Box(Modifier.heightIn(min = 48.dp).clip(CircleShape)
-                .background(if (active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                .selectable(selected = active, role = Role.Tab, onClick = { onSelect(label) })
-                .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 15.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+            Box(Modifier.heightIn(min = 48.dp)
+                .clip(CircleShape)
+                .selectable(selected = active, role = Role.Tab,
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null, onClick = { onSelect(label) })
+                .padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.heightIn(min = 34.dp).clip(CircleShape)
+                    .background(if (active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                    .padding(horizontal = 11.dp, vertical = 5.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        label,
+                        fontSize = 14.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -87,7 +100,7 @@ import coil.compose.AsyncImage
     if (video.kind == ItemKind.CHANNEL) {
         Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${video.title}", onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(video.thumbnail, video.title, Modifier.size(72.dp))
+            Avatar(video.thumbnail, video.title, size = 72.dp)
             Column(Modifier.weight(1f).padding(start = 20.dp)) {
                 Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(details, Modifier.padding(top = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -96,15 +109,18 @@ import coil.compose.AsyncImage
         }
     } else if (compact || video.kind != ItemKind.VIDEO) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.width(144.dp).aspectRatio(if (video.kind == ItemKind.CHANNEL) 1.8f else 16f / 9f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                if (video.kind == ItemKind.VIDEO) VideoThumbnail(video, sharperThumbnail)
-                else AsyncImage(video.thumbnail, null, Modifier.fillMaxSize(), contentScale = if (video.kind == ItemKind.CHANNEL) ContentScale.Fit else ContentScale.Crop)
-                if (video.kind == ItemKind.VIDEO) DurationBadge(video.duration, Modifier.align(Alignment.BottomEnd))
+            if (video.kind == ItemKind.PLAYLIST) PlaylistArtwork(video, video.views.takeIf { it >= 0 }, Modifier.width(144.dp))
+            else Box(Modifier.width(144.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                VideoThumbnail(video, sharperThumbnail)
+                DurationBadge(video.duration, Modifier.align(Alignment.BottomEnd))
             }
             Column(Modifier.weight(1f).padding(start = 12.dp, top = 2.dp)) {
                 Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Text(video.author, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (video.kind == ItemKind.PLAYLIST) Text(listOf(video.author, "Playlist").filter(String::isNotBlank).joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else {
+                    Text(video.author, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             IconAction("More options for ${video.title}", Icons.Outlined.MoreVert, onClick = onMenu)
         }
@@ -129,11 +145,31 @@ import coil.compose.AsyncImage
         }
     }
 }
+@Composable internal fun PlaylistArtwork(cover: Video?, count: Long?, modifier: Modifier = Modifier, emptyIcon: ImageVector = Icons.AutoMirrored.Outlined.PlaylistPlay) {
+    Box(modifier.aspectRatio(16f / 9f)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(6.dp).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .48f)))
+        Box(Modifier.fillMaxSize().padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            if (cover == null) Icon(emptyIcon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (cover.kind == ItemKind.PLAYLIST) AsyncImage(cover.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else VideoThumbnail(cover)
+            Row(Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp)).background(RivuTokens.Scrim).padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.AutoMirrored.Outlined.PlaylistPlay, null, Modifier.size(16.dp), tint = Color.White)
+                if (count != null) Text(" ${compactCount(count)}", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
 @Composable fun VideoThumbnail(video: Video, sharper: Boolean = true) {
     val original = video.thumbnail
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val images = remember(app) { Discovery.get(app).images }
+    val checkLocal = !images.isEmpty && original.contains(".ytimg.com")
+    val local by produceState<java.io.File?>(null, original, checkLocal) {
+        value = if (!checkLocal) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { images.cached(original) }
+    }
     val preferred = remember(original, sharper) { if (sharper) sharperYouTubeThumbnail(original) else null }
     var source by remember(original, preferred) { mutableStateOf(preferred ?: original) }
-    AsyncImage(source, "Thumbnail: ${video.title}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+    AsyncImage(local ?: source, "Thumbnail: ${video.title}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
         onError = { if (source != original) source = original },
         onSuccess = {
             // YouTube sometimes returns a tiny placeholder with HTTP 200 for unavailable sizes.
@@ -197,6 +233,108 @@ fun metadata(v: Video) = when (v.kind) {
                     Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
                         Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, lineHeight = 18.sp)
                         if (video.views >= 0) Text("${compactCount(video.views)} views", color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable fun ContinueWatchingCard(video: Video, positionMs: Long, onResume: () -> Unit, onDismiss: () -> Unit) {
+    val totalMs = (video.duration * 1000L).coerceAtLeast(1L)
+    val progress = (positionMs.toFloat() / totalMs.toFloat()).coerceIn(0.03f, 0.98f)
+    val remainingSec = ((totalMs - positionMs).coerceAtLeast(0L) / 1000L)
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Continue watching ${video.title}", onClick = onResume).padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.width(96.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black)) {
+                VideoThumbnail(video, sharper = false)
+                Box(Modifier.align(Alignment.Center).size(28.dp).clip(CircleShape).background(RivuTokens.Scrim), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp), tint = Color.White)
+                }
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.35f))) {
+                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(RivuTokens.Red))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Continue watching", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(video.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = listOf(if (remainingSec > 0) "${durationLabel(remainingSec)} left" else "", video.author).filter(String::isNotBlank).joinToString(" · ")
+                if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Outlined.Close, "Dismiss continue watching", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable fun SuggestedChannelCard(
+    videos: List<Video>,
+    whyLabel: String,
+    onChannel: (Video) -> Unit,
+    onVideo: (Video) -> Unit,
+    onSubscribe: (Video) -> Unit,
+    onWhy: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val representative = videos.firstOrNull() ?: return
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f).clickable(enabled = representative.authorUrl.isNotBlank()) { onChannel(representative) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Avatar(representative.avatar, representative.author, size = 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(representative.author, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Suggested channel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+                Button(
+                    onClick = { onSubscribe(representative) },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    modifier = Modifier.height(34.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
+                ) { Text("Subscribe", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                IconButton(onClick = onWhy, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Outlined.Info, whyLabel, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Outlined.Close, "Dismiss channel suggestion", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                videos.forEach { upload ->
+                    Column(Modifier.width(172.dp).clickable { onVideo(upload) }) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surface)) {
+                            VideoThumbnail(upload, sharper = false)
+                            DurationBadge(upload.duration, Modifier.align(Alignment.BottomEnd))
+                        }
+                        Text(upload.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val meta = remember(upload) { metadata(upload) }
+                        if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

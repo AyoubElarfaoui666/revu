@@ -4,6 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.*
+import java.util.Locale
 
 class PlaybackSourcesTest {
     private fun details() = StreamInfo(0, "https://example.org/v", "https://example.org/v", StreamType.VIDEO_STREAM, "test", "Test", 0)
@@ -64,5 +65,43 @@ class PlaybackSourcesTest {
         assertTrue(PlaybackSources(info).candidates("Auto").isEmpty())
         info.streamType = StreamType.AUDIO_LIVE_STREAM
         assertEquals("https://example.org/audio.m3u8", PlaybackSources(info).candidates("Auto").first().primary.url)
+    }
+    @Test fun autoKeepsLowerQualityAndProgressiveFallbacksBeyondTwoCandidates() {
+        val info = details().apply {
+            hlsUrl = "https://example.org/index.m3u8"
+            videoOnlyStreams = listOf(video("720p", true), video("480p", true))
+            videoStreams = listOf(video("360p", false))
+            audioStreams = listOf(audio())
+        }
+        val candidates = PlaybackSources(info).candidates("Auto")
+        assertEquals(4, candidates.size)
+        assertEquals("https://example.org/index.m3u8", candidates[0].primary.url)
+        assertEquals("https://example.org/720p", candidates[1].primary.url)
+        assertEquals("https://example.org/480p", candidates[2].primary.url)
+        assertEquals("https://example.org/360p", candidates[3].primary.url)
+        assertNull(candidates[3].audio)
+    }
+    @Test fun selectingADubKeepsThatAudioAcrossQualityAndFallbackCandidates() {
+        fun dubbed(id: String, language: String, type: AudioTrackType) = AudioStream.Builder()
+            .setId(id).setContent("https://example.org/$id", true).setMediaFormat(MediaFormat.M4A)
+            .setAverageBitrate(128).setAudioTrackId(id).setAudioLocale(Locale.forLanguageTag(language))
+            .setAudioTrackName(language).setAudioTrackType(type).build()
+        val info = details().apply {
+            hlsUrl = "https://example.org/master.m3u8"
+            videoOnlyStreams = listOf(video("1080p", true), video("480p", true))
+            videoStreams = listOf(video("360p"))
+            audioStreams = listOf(dubbed("english", "en", AudioTrackType.ORIGINAL), dubbed("arabic", "ar", AudioTrackType.DUBBED))
+        }
+        val sources = PlaybackSources(info)
+        assertEquals(listOf("english", "arabic"), sources.audioChoices.map { it.id })
+        for (quality in listOf("Auto", "1080p", "480p")) {
+            val attempts = sources.candidates(quality, "arabic")
+            assertTrue(attempts.isNotEmpty())
+            assertTrue(attempts.all { it.audio?.url == "https://example.org/arabic" })
+            assertTrue(attempts.none { it.primary.url == info.hlsUrl || it.primary.url.endsWith("360p") })
+        }
+        assertTrue(sources.candidates("Auto", "missing").isEmpty())
+        info.videoOnlyStreams = emptyList()
+        assertTrue(PlaybackSources(info).audioChoices.isEmpty())
     }
 }

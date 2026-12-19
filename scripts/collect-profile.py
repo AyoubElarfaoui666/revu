@@ -15,7 +15,7 @@ def device(*args):
 
 apk = device("shell", "pm", "path", "org.rivu.app").strip().removeprefix("package:")
 if not apk:
-    raise SystemExit("Install Revu's unminified APK and exercise the journeys first.")
+    raise SystemExit("Install Rivu's unminified debug APK and exercise the journeys first.")
 # SAVE_PROFILE flushes JIT data if the app is running; an existing saved profile also works.
 device("shell", "am", "broadcast", "-a", "androidx.profileinstaller.action.SAVE_PROFILE",
        "-n", "org.rivu.app/androidx.profileinstaller.ProfileInstallReceiver")

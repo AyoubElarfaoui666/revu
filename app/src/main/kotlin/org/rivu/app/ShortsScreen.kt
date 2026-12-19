@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,14 +31,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable fun ShortsScreen(vm: RivuViewModel, activity: MainActivity) {
-    val compactDevice = LocalConfiguration.current.smallestScreenWidthDp < 600
-    val inMultiWindow = activity.isInMultiWindowMode
-    DisposableEffect(activity, compactDevice, inMultiWindow) {
-        if (compactDevice && !inMultiWindow) activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        onDispose {
-            if (compactDevice && !inMultiWindow) activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
-    }
     val route = remember { Route(RouteKind.SHORTS) }
     val state = vm.feeds[route.key] ?: FeedState(loading = true)
     val videos = remember(state.items) { state.items.filter { it.kind == ItemKind.VIDEO && it.short } }
@@ -50,8 +41,9 @@ import kotlinx.coroutines.launch
     val player by PlaybackService.player.collectAsStateWithLifecycle()
     val playbackError by PlaybackService.playbackError.collectAsStateWithLifecycle()
     val playing by PlaybackService.playing.collectAsStateWithLifecycle()
-    val liked = remember(vm.library.liked) { vm.library.liked.mapTo(hashSetOf()) { it.url } }
-    val subscribed = remember(vm.library.subscriptions) { vm.library.subscriptions.mapTo(hashSetOf()) { it.url } }
+    val liked = remember(vm.library.liked) { vm.library.liked.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) } }
+    val saved = remember(vm.library.saved) { vm.library.saved.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) } }
+    val subscribed = remember(vm.library.subscriptions) { vm.library.subscriptions.mapTo(hashSetOf()) { channelId(it.url) ?: canonicalChannelUrl(it.url) } }
     val gradient = remember { Brush.verticalGradient(listOf(Color.Black.copy(alpha = .3f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .75f))) }
     var comments by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.load(route) }
@@ -87,30 +79,31 @@ import kotlinx.coroutines.launch
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 IconAction("Back to Home", Icons.AutoMirrored.Outlined.ArrowBack, tint = Color.White) { vm.navigate(Route(RouteKind.HOME), true) }
                 Row {
-                    IconAction(if (playing) "Pause Short" else "Play Short", if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, tint = Color.White, onClick = ::togglePlayback)
                     IconAction("Search", Icons.Outlined.Search, tint = Color.White) { vm.searchOpen = true }
                     IconAction("Short options", Icons.Outlined.MoreVert, tint = Color.White) { vm.menuVideo = video }
                 }
             }
-            Column(Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 116.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 116.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
+                val isLiked = videoId in liked
+                val isSaved = videoId in saved
                 val likeCount = vm.streamInfo?.takeIf { vm.selected?.url == video.url }?.likeCount ?: -1
-                ShortAction(if (video.url in liked) "Liked" else "Like", Icons.Outlined.ThumbUp,
-                    caption = if (likeCount >= 0) compactCount(likeCount) else if (video.url in liked) "Liked" else "Like",
-                    selected = video.url in liked) { vm.toggleLike(video) }
-                ShortAction("Comments", Icons.AutoMirrored.Outlined.Comment) { comments = true; vm.loadComments() }
-                val saved = vm.library.saved.any { it.url == video.url }
-                ShortAction(if (saved) "Saved" else "Save", if (saved) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.PlaylistAdd, selected = saved) { vm.toggleSave(video) }
+                ShortAction(if (isLiked) "Unlike" else "Like", RivuIcons.Heart,
+                    caption = if (likeCount >= 0) compactCount(likeCount) else if (isLiked) "Liked" else "Like",
+                    selected = isLiked) { vm.toggleLike(video) }
+                ShortAction("Comments", RivuIcons.Comment) { comments = true; vm.loadComments() }
+                ShortAction(if (isSaved) "Remove from Watch later" else "Save", RivuIcons.Bookmark, caption = if (isSaved) "Saved" else "Save", selected = isSaved) { vm.toggleSave(video) }
                 ShortAction("Share", RivuIcons.Share) { shareVideo(context, video) }
             }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 82.dp, bottom = 52.dp)) {
                 Row(Modifier.clickable(enabled = video.authorUrl.isNotBlank()) { vm.openChannel(video.authorUrl, video.author) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Avatar(video.avatar, video.author, Modifier.size(28.dp))
+                    Avatar(video.avatar, video.author, size = 28.dp)
                     Text(video.author, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    val follows = video.authorUrl in subscribed
+                    val follows = (channelId(video.authorUrl) ?: canonicalChannelUrl(video.authorUrl)) in subscribed
                     // A channel handle in the initial result may resolve to a subscribed channel ID.
                     // Avoid offering a duplicate subscription while its creator is being resolved.
                     val resolvingCreator = active && vm.streamLoading && !follows
-                    if (video.authorUrl.isNotBlank()) Button({ vm.subscribe(Subscription(video.authorUrl, video.author, video.avatar)) },
+                    if (video.authorUrl.isNotBlank()) Button({ vm.subscribe(Subscription(canonicalChannelUrl(video.authorUrl), video.author, video.avatar)) },
                         enabled = !resolvingCreator,
                         colors = ButtonDefaults.buttonColors(containerColor = if (follows) Color.White.copy(alpha = .2f) else Color.White,
                             contentColor = if (follows) Color.White else Color.Black),
@@ -118,6 +111,7 @@ import kotlinx.coroutines.launch
                 }
                 Text(video.title, Modifier.padding(top = 4.dp), color = Color.White, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (index == videos.lastIndex && state.error != null) TextButton({ vm.retryFeed() }) { Text("Retry loading more Shorts", color = Color.White) }
+                else if (index == videos.lastIndex && !state.loading && !state.hasMore) TextButton({ vm.load(route, refresh = true, userRefresh = true) }) { Text("Find more Shorts", color = Color.White) }
             }
             Column(Modifier.align(Alignment.BottomEnd).padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (index > 0) IconAction("Previous Short", Icons.Outlined.KeyboardArrowUp, tint = Color.White) { scope.launch { pager.animateScrollToPage(index - 1) } }
@@ -132,10 +126,10 @@ import kotlinx.coroutines.launch
 }
 @Composable private fun ShortAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, caption: String = label, selected: Boolean = false, action: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        IconButton(onClick = action, modifier = Modifier.size(48.dp).background(Color.Black.copy(alpha = .38f), CircleShape)) {
-            Icon(icon, label, Modifier.size(24.dp), tint = if (selected) RivuTokens.DarkRed else Color.White)
+        IconButton(onClick = action, modifier = Modifier.size(48.dp)) {
+            Icon(icon, label, Modifier.size(30.dp), tint = if (selected) RivuTokens.DarkRed else Color.White)
         }
-        Text(caption, Modifier.padding(top = 2.dp), color = Color.White, fontSize = 11.sp, lineHeight = 14.sp)
+        Text(caption, color = Color.White, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
     }
 }
 @Composable private fun ShortTimeline(player: ExoPlayer?, mediaId: String, modifier: Modifier) {

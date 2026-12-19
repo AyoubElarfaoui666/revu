@@ -1,5 +1,7 @@
 package org.rivu.app
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -36,13 +38,15 @@ import androidx.compose.ui.unit.dp
     }, confirmButton = { TextButton(dismiss) { Text("Close") } })
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun ContentSheet(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+@Composable fun ContentSheet(title: String, dismiss: () -> Unit, scrollResetKey: Any? = null, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             IconAction("Close $title", Icons.Outlined.Close, onClick = dismiss)
         }
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(20.dp), content = content)
+        val scroll = rememberScrollState()
+        LaunchedEffect(scrollResetKey) { scroll.scrollTo(0) }
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll).padding(20.dp), content = content)
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,7 +58,15 @@ import androidx.compose.ui.unit.dp
         if (video.kind == ItemKind.VIDEO) {
             LibraryRow(if (vm.library.saved.any { it.url == video.url }) "Remove from Watch later" else "Save to Watch later", icon = Icons.Outlined.Schedule) { vm.toggleSave(video); vm.menuVideo = null }
             LibraryRow("Save to playlist", icon = Icons.AutoMirrored.Outlined.PlaylistAdd) { vm.menuVideo = null; vm.playlistVideo = video }
-            LibraryRow("Not interested", icon = Icons.Outlined.RemoveCircleOutline) { vm.dismissRecommendation(video); vm.menuVideo = null }
+            LibraryRow(stringResource(R.string.why_video),icon=Icons.Outlined.Info){vm.why(video);vm.menuVideo=null}
+            if(!vm.library.prefs.privateMode) {
+                if(vm.library.prefs.learning) LibraryRow(stringResource(R.string.more_similar),icon=Icons.Outlined.ThumbUp){vm.feedback(video,"more");vm.menuVideo=null}
+                LibraryRow(stringResource(R.string.negative_rec),icon=Icons.Outlined.RemoveCircleOutline){vm.feedback(video,"negative");vm.menuVideo=null}
+                LibraryRow(stringResource(R.string.dislike_rec),icon=Icons.Outlined.RemoveCircleOutline){vm.feedback(video,"negative");vm.menuVideo=null}
+                if(channelId(video.authorUrl)!=null) LibraryRow("Don’t recommend this channel",icon=Icons.Outlined.RemoveCircleOutline){vm.feedback(video,"mute");vm.menuVideo=null}
+                if(video.authorUrl.isNotBlank() || video.author.isNotBlank()) LibraryRow("Block channel everywhere",icon=Icons.Outlined.AccountCircle){vm.feedback(video,"block");vm.menuVideo=null}
+                LibraryRow(stringResource(R.string.remove_rec),icon=Icons.Outlined.RemoveCircleOutline){vm.feedback(video,"hide");vm.menuVideo=null}
+            }
             LibraryRow("Download", icon = Icons.Outlined.Download) { vm.menuVideo = null; vm.prepareDownload(video) }
         }
         if (video.authorUrl.isNotBlank()) LibraryRow("Go to channel", icon = Icons.Outlined.AccountCircle) { vm.menuVideo = null; vm.openChannel(video.authorUrl, video.author) }
@@ -76,13 +88,15 @@ import androidx.compose.ui.unit.dp
     ModalBottomSheet(onDismissRequest = { vm.playlistVideo = null }) {
         Text("Save to playlist", Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
         LazyColumn {
-            item { LibraryRow("New playlist", icon = Icons.Outlined.Add) { create = true } }
-            item {
-                val saved = vm.library.saved.any { canonicalVideoUrl(it.url) == canonicalVideoUrl(video.url) }
+            item(key = "new-playlist", contentType = "action") { LibraryRow("New playlist", icon = Icons.Outlined.Add) { create = true } }
+            item(key = "watch-later", contentType = "playlist") {
+                val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
+                val saved = vm.library.saved.any { canonicalVideoUrl(it.url) == videoId }
                 PlaylistChoice("Watch later", saved) { vm.toggleSave(video) }
             }
             items(vm.library.playlists, key = { it.id }, contentType = { "playlist" }) { p ->
-                val included = p.videos.any { canonicalVideoUrl(it.url) == canonicalVideoUrl(video.url) }
+                val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
+                val included = p.videos.any { canonicalVideoUrl(it.url) == videoId }
                 PlaylistChoice(p.name, included) { vm.setPlaylistMembership(p.id, video, it) }
             }
         }
@@ -101,9 +115,9 @@ import androidx.compose.ui.unit.dp
 @Composable fun DownloadPicker(vm: RivuViewModel, options: List<DownloadOption>) {
     ModalBottomSheet(onDismissRequest = { vm.downloadOptions = null; vm.downloadVideo = null }) {
         Text("Download", Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
-        if (options.isEmpty()) Text("No downloadable video or audio file is available for this video. Adaptive streams can still be played in Revu.", Modifier.padding(20.dp))
+        if (options.isEmpty()) Text("No downloadable video or audio file is available for this video. Adaptive streams can still be played in Rivu.", Modifier.padding(20.dp))
         else LazyColumn { items(options, key = { it.url }, contentType = { "download" }) { option ->
-            LibraryRow(option.label, "Save to Downloads/Revu", Icons.Outlined.Download) { vm.download(option) }
+            LibraryRow(option.label, "Save to Downloads/Rivu", Icons.Outlined.Download) { vm.download(option) }
         } }
         Spacer(Modifier.height(16.dp))
     }
@@ -123,7 +137,8 @@ import androidx.compose.ui.unit.dp
                     Avatar(comment.avatar, comment.author)
                     Column(Modifier.weight(1f)) {
                         Text(listOf(comment.author, comment.date).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(androidx.core.text.HtmlCompat.fromHtml(comment.text, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString(), Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
+                        val body = remember(comment.text) { androidx.core.text.HtmlCompat.fromHtml(comment.text, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString() }
+                        Text(body, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(RivuTokens.SpaceSmall), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.ThumbUp, null, Modifier.size(16.dp)); Text(compactCount(comment.likes), style = MaterialTheme.typography.labelSmall)
                         }
@@ -135,7 +150,7 @@ import androidx.compose.ui.unit.dp
                             if (replies.expanded) {
                                 replies.items.forEach { reply ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Avatar(reply.avatar, reply.author, Modifier.size(28.dp))
+                                        Avatar(reply.avatar, reply.author, size = 28.dp)
                                         Column(Modifier.weight(1f)) {
                                             Text(listOf(reply.author, reply.date).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Text(remember(reply.text) { androidx.core.text.HtmlCompat.fromHtml(reply.text, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString() }, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
@@ -152,10 +167,10 @@ import androidx.compose.ui.unit.dp
                     }
                 }
             }
-            if (state.loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-            state.error?.let { error -> item { ErrorState(error) { vm.loadComments(state.items.isNotEmpty()) } } }
-            if (!state.loading && state.items.isEmpty() && state.error == null) item { EmptyState("No comments available", "Comments may be disabled or unavailable for this video.", Icons.AutoMirrored.Outlined.Comment) }
-            if (state.hasMore && !state.loading && state.error == null) item { TextButton({ vm.loadComments(true) }, Modifier.fillMaxWidth()) { Text("Load more comments") } }
+            if (state.loading) item(key = "comments-loading", contentType = "loading") { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            state.error?.let { error -> item(key = "comments-error", contentType = "error") { ErrorState(error) { vm.loadComments(state.items.isNotEmpty()) } } }
+            if (!state.loading && state.items.isEmpty() && state.error == null) item(key = "comments-empty", contentType = "empty") { EmptyState("No comments available", "Comments may be disabled or unavailable for this video.", Icons.AutoMirrored.Outlined.Comment) }
+            if (state.hasMore && !state.loading && state.error == null) item(key = "comments-more", contentType = "action") { TextButton({ vm.loadComments(true) }, Modifier.fillMaxWidth()) { Text("Load more comments") } }
         }
     }
 }

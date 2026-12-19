@@ -112,7 +112,7 @@ class LibraryJourneyTest {
         }
         compose.onNodeWithText("Long fixture").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Short fixture").assertDoesNotExist()
-        compose.onNodeWithText("Shorts").performScrollTo().performClick()
+        compose.onNode(hasText("Shorts") and hasAnyAncestor(hasScrollAction())).performScrollTo().performClick()
         compose.onNodeWithText("Short fixture").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Long fixture").assertDoesNotExist()
         persisted()
