@@ -71,7 +71,7 @@ class ExtractorDownloader : Downloader() {
 }
 
 data class ShortsCursor(val tab: ListLinkHandler, val page: Page, val creator: Subscription)
-data class FeedCursor(val page: Page?, val query: SearchQueryHandler? = null, val tab: ListLinkHandler? = null, val playlistUrl: String? = null, val shortsOnly: Boolean = false, val liveOnly: Boolean = false, val shortsTabs: List<ShortsCursor> = emptyList(), val creator: Subscription? = null)
+data class FeedCursor(val page: Page?, val query: SearchQueryHandler? = null, val tab: ListLinkHandler? = null, val playlistUrl: String? = null, val shortsOnly: Boolean = false, val liveOnly: Boolean = false, val shortsTabs: List<ShortsCursor> = emptyList(), val creator: Subscription? = null, val topicSources: List<FeedCursor> = emptyList())
 data class FeedResult(val state: FeedState, val cursor: FeedCursor?)
 internal fun searchTermForRoute(route: Route): String {
     val term = route.value

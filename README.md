@@ -8,7 +8,7 @@ Rivu is an independent Android video client for discovering and watching videos,
 
 ## Download
 
-[Rivu 0.6.2 preview](https://github.com/AyoubElarfaoui666/revu/releases/tag/v0.6.2) includes an installable debug APK. This is a development build, not a release-signed production app. It installs as `org.rivu.app.debug` and appears as **Rivu Study**; Android only permits in-place updates from APKs signed with the same key. The bundled native AI runtimes support `arm64-v8a` and `x86_64`.
+[Rivu 0.6.3 preview](https://github.com/AyoubElarfaoui666/revu/releases/tag/v0.6.3) includes an installable debug APK. This is a development build, not a release-signed production app. It installs as `org.rivu.app.debug` and appears as **Rivu Study**; Android only permits in-place updates from APKs signed with the same key. The bundled native AI runtimes support `arm64-v8a` and `x86_64`.
 
 ## Features
 
@@ -31,13 +31,13 @@ cd revu
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Live extractor tests are opt-in using `RIVU_LIVE_TEST=1`; real model tests require `RIVU_HOST_MODELS` pointing to a directory containing the matching model files. CI does not download optional AI weights. For 0.6.2, 112 JVM tests ran with 7 optional tests skipped and no failures. Real-model tests are explicitly skipped when their assets are absent. Nine player and notification instrumentation tests passed on an Android 15 emulator. Physical-device AI performance and a real new-upload notification remain to be verified.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Live extractor tests are opt-in using `RIVU_LIVE_TEST=1`; real model tests require `RIVU_HOST_MODELS` pointing to a directory containing the matching model files. CI does not download optional AI weights. For 0.6.3, the JVM test suite passed, along with 11 targeted Android 15 emulator checks, including playback recovery and a live podcast/custom-feed test. Physical-phone verification, AI performance and a real new-upload notification remain to be checked. See [0.6.3 verification](VERIFICATION-0.6.3.md) for details.
 
 ## Privacy and scope
 
 Your subscriptions, library and recommendation signals are local. Public content, thumbnail, search and playback requests still contact YouTube and its delivery providers. Model downloads contact their configured hosts after approval. Rivu does not sync a Google account, post comments, upload videos or play paid/DRM content, and it does not use YouTube's private recommendation algorithm. Extractor results can change or become unavailable upstream.
 
-See the [0.6.2 release notes](RELEASE-NOTES-0.6.2.md), [privacy and license information](PRIVACY_AND_LICENSES.md), and [third-party notices](docs/third-party-notices.md).
+See the [0.6.3 release notes](RELEASE-NOTES-0.6.3.md), [privacy and license information](PRIVACY_AND_LICENSES.md), and [third-party notices](docs/third-party-notices.md).
 
 ## License
 

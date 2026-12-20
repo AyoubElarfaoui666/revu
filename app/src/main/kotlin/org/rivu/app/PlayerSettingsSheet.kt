@@ -18,6 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,15 +93,17 @@ internal fun PlayerSettingsSheet(
         PlayerSettingsPage.AUDIO -> "Audio track"
     }
     fun goBack() { page = if (page == PlayerSettingsPage.ADVANCED) PlayerSettingsPage.QUALITY else PlayerSettingsPage.MAIN }
+    val maxSheetHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .78f
     ModalBottomSheet(
         onDismissRequest = dismiss,
-        modifier = Modifier.padding(horizontal = 8.dp),
-        sheetMaxWidth = 400.dp,
+        modifier = Modifier.padding(horizontal = 8.dp).testTag("player-settings-sheet"),
+        sheetMaxWidth = 360.dp,
         shape = RoundedCornerShape(16.dp),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         BackHandler(enabled = page != PlayerSettingsPage.MAIN, onBack = ::goBack)
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = (maxSheetHeight - 32.dp).coerceAtLeast(48.dp))
+            .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             if (page != PlayerSettingsPage.MAIN) {
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconAction("Back to playback settings", Icons.AutoMirrored.Outlined.ArrowBack, onClick = ::goBack)
@@ -118,7 +123,9 @@ internal fun PlayerSettingsSheet(
                     SettingsRow("Playback speed", speedLabel(speed), Icons.Outlined.Speed) { page = PlayerSettingsPage.SPEED }
                     SettingsRow("Captions", captions.firstOrNull { it.selected }?.label ?: if (captions.isEmpty()) "Unavailable" else "Off", RivuIcons.CaptionsOff, enabled = captions.isNotEmpty()) { page = PlayerSettingsPage.CAPTIONS }
                     val audioLabel = directAudio.firstOrNull { it.id == activeAudioId }?.label ?: audio.firstOrNull { it.selected }?.label.orEmpty()
-                    SettingsRow("Audio track", if (directAudio.size > 1 || audio.size > 1) audioLabel else "Unavailable", RivuIcons.Headphones, enabled = directAudio.size > 1 || audio.size > 1) { page = PlayerSettingsPage.AUDIO }
+                    if (directAudio.size > 1 || audio.size > 1) {
+                        SettingsRow("Audio track", audioLabel, RivuIcons.Headphones) { page = PlayerSettingsPage.AUDIO }
+                    }
                     SettingsRow("Lock screen", "", RivuIcons.Lock) { dismiss(); onLock() }
                     SettingsRow("On-the-go", "", RivuIcons.Headphones) { dismiss(); onTheGo() }
                 }
@@ -169,9 +176,9 @@ private fun speedLabel(speed: Float): String = if (kotlin.math.abs(speed - 1f) <
 @Composable
 private fun SettingsRow(label: String, value: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
     val alpha = if (enabled) 1f else .5f
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
         if (value.isNotEmpty()) Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (label != "Lock screen" && label != "On-the-go") Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

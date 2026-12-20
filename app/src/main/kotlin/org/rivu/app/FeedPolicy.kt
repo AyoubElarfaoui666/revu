@@ -180,6 +180,9 @@ internal fun channelId(url: String): String? {
 }
 
 private val channelPattern = Regex("UC[a-zA-Z0-9_-]{22}")
+internal fun hasChannelIdExclusions(prefs: Preferences): Boolean = (prefs.blocked + prefs.muted).any {
+    channelId(it) != null || channelPattern.matches(it)
+}
 private val videoPattern = Regex("https://www.youtube.com/watch\\?v=[\\w-]{11}")
 private val scheduledLabel = Regex("""(?i)\b(premieres?|scheduled|upcoming)\b""")
 
@@ -224,7 +227,7 @@ internal fun LibraryData.previewKey(destination: DestinationId = DestinationId.H
 
 private val podcastRegex = Regex("""(?i)\b(podcasts?|بودكاست)\b""")
 
-private fun providerChannelHandle(url: String): String? {
+internal fun providerChannelHandle(url: String): String? {
     val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
     if (uri.scheme != "https" || uri.host?.lowercase(Locale.ROOT) !in setOf("youtube.com", "www.youtube.com", "m.youtube.com")) return null
     val path = uri.path.orEmpty().trimEnd('/')
@@ -245,9 +248,12 @@ internal class FeedPolicy(
     private val subs = destination == DestinationId.SUBS
     private val isMusic = destination == DestinationId.MUSIC
     private val followed = if (subs) data.subscriptions.mapNotNull { channelId(it.url) }.toSet() else emptySet()
-    private val blockedIds = p.blocked.mapNotNull(::channelId).toSet()
+    private val blockedIds = p.blocked.mapNotNull { channelId(it) ?: it.takeIf(channelPattern::matches) }.toSet()
+    private val blockedHandles = p.blocked.mapNotNull(::providerChannelHandle).toSet()
     private val blockedRaw = p.blocked
     private val mutedIds = p.muted.mapNotNull { channelId(it) ?: it.takeIf(channelPattern::matches) ?: providerChannelHandle(it) }.toSet()
+    private val topicFeed = destination == DestinationId.PODCASTS || destination == DestinationId.CUSTOM_FEED
+    private val unresolvedIdExclusions = topicFeed && hasChannelIdExclusions(p)
     private val signals = data.signals.associateBy { canonicalVideoUrl(it.url) }
     private val knownMusicIds by lazy {
         if (!isMusic) emptySet() else MusicPolicy.localLibraryTracks(data).mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
@@ -259,15 +265,17 @@ internal class FeedPolicy(
     fun rejection(v: Video): String? {
         if (agePolicy == AgePolicy.UNRESTRICTED) return null
         val id = canonicalVideoUrl(v.url)
+        // A handle cannot be reliably compared to a blocked channel ID. Keep
+        // those exclusions strict until the provider supplies a verified ID.
         val creator = channelId(v.authorUrl)
-            ?: (if (destination == DestinationId.UP_NEXT || destination == DestinationId.SHORTS) providerChannelHandle(v.authorUrl) else null)
+            ?: (if (!unresolvedIdExclusions && (topicFeed || destination == DestinationId.UP_NEXT || destination == DestinationId.SHORTS)) providerChannelHandle(v.authorUrl) else null)
             ?: return "unverified creator"
         val s = signals[id]
         val vLang = v.language.trim().lowercase(Locale.ROOT).substringBefore('-')
         val instrumental = isMusic && MusicPolicy.isInstrumental(v)
         return when {
             !videoPattern.matches(id) || v.kind != ItemKind.VIDEO || v.short != (destination == DestinationId.SHORTS) -> "format or ID"
-            creator in blockedIds || creator in blockedRaw || v.creator() in blockedRaw || id in blockedRaw || id in p.hidden || s?.dismissed == true -> "blocked"
+            creator in blockedIds || creator in blockedHandles || creator in blockedRaw || v.creator() in blockedRaw || id in blockedRaw || id in p.hidden || s?.dismissed == true -> "blocked"
             subs && creator !in followed -> "unsubscribed"
             !subs && (creator in mutedIds || (!isMusic && s?.skipped == true)) -> "feedback"
             !subs && !instrumental && vLang.isNotEmpty() && vLang in p.excludedLanguages -> "excluded language"

@@ -122,11 +122,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
                 }.getOrNull()
                 vm.minimizePlayer()
             }
-            minimizeProgress = 0f
+            // Keep the outgoing watch screen at its final position until Compose
+            // has actually removed it. Resetting here can draw the old screen at
+            // full size for a frame after the mini-player is already visible.
+            if (!minimize || vm.watchExpanded) minimizeProgress = 0f
             settlingPlayer = false
         }
     }
-    LaunchedEffect(vm.selected?.url, vm.watchExpanded) { if (!vm.watchExpanded) minimizeProgress = 0f }
     vm.editing?.let{FeedEditor(vm,it)}
     LaunchedEffect(vm.route.key,vm.libraryReady) {
         var liveCheck=System.currentTimeMillis()
@@ -229,6 +231,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
         if (vm.searchOpen) SearchScreen(vm)
         AnimatedVisibility(vm.watchExpanded, enter = fadeIn(tween(160)) + slideInVertically(tween(190)) { it / 12 }, exit = ExitTransition.None) {
             if (vm.selected != null) BoxWithConstraints(Modifier.fillMaxSize()) {
+                DisposableEffect(Unit) {
+                    onDispose { minimizeProgress = 0f }
+                }
                 val density = LocalDensity.current
                 val width = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val height = constraints.maxHeight.toFloat()

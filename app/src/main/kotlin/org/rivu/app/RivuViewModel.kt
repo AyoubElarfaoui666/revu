@@ -307,18 +307,42 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         val data=library.copy(custom=listOf(draft))
         return FeedPolicy(data,draft.route()).publish(customItems(draft,null).state.items).take(4)
     }
-    private suspend fun customItems(f:UserFeed,cursor:FeedCursor?):FeedResult {
-        val result=if(cursor!=null) repository.more(cursor) else repository.first(Route(RouteKind.SEARCH,DiscoveryTopics.query(f.topic,f.language)))
-        if(f.language.isEmpty() || PlaybackService.playing.value) return result
-        val verified=supervisorScope {
-            result.state.items.filter{it.kind==ItemKind.VIDEO && !it.short && f.copy(language="").matches(it)}
-                .take(4).map{v->async {
-                    if(v.language.isNotBlank()) v else cancellableResult {
-                        channelPermits.withPermit { ExtractorRepository.video(repository.stream(v.url)) }
-                    }.getOrNull()
-                }}.awaitAll().filterNotNull()
+    private suspend fun topicItems(target: Route, feed: UserFeed?, cursor: FeedCursor?, refresh: Boolean = false): FeedResult {
+        val batches: List<Pair<FeedCursor?, Result<FeedResult>>> = supervisorScope {
+            if (cursor == null) {
+                topicDiscoveryQueries(target, feed).map { query -> async {
+                    val search = Route(RouteKind.SEARCH, query)
+                    null to cancellableResult {
+                        channelPermits.withPermit {
+                            if (refresh) repository.invalidatePage(search)
+                            repository.first(search)
+                        }
+                    }
+                } }.awaitAll()
+            } else {
+                cursor.topicSources.map { source -> async {
+                    source to cancellableResult { channelPermits.withPermit { repository.more(source) } }
+                } }.awaitAll()
+            }
         }
-        return result.copy(state=result.state.copy(items=verified))
+        val successes = batches.mapNotNull { it.second.getOrNull() }
+        if (batches.isNotEmpty() && successes.isEmpty()) throw IOException("Provider unavailable")
+        val next = batches.mapNotNull { (previous, result) ->
+            if (result.isFailure) previous
+            else result.getOrNull()?.let { page -> page.cursor?.takeIf { page.state.hasMore && Page.isValid(it.page) } }
+        }
+        val rawItems = successes.fold(emptyList<Video>()) { all, page -> mergeVideos(all, page.state.items) }
+        val items = enrichTopicCreators(rawItems, library.prefs) { video ->
+            channelPermits.withPermit { ExtractorRepository.video(repository.stream(video.url)) }
+        }
+        return FeedResult(FeedState(items = items, hasMore = next.isNotEmpty()), next.takeIf { it.isNotEmpty() }?.let { FeedCursor(null, topicSources = it) })
+    }
+    private suspend fun customItems(f: UserFeed, cursor: FeedCursor?, refresh: Boolean = false): FeedResult {
+        val result = topicItems(f.route(), f, cursor, refresh)
+        val verified = enrichCustomFeedLanguage(result.state.items, f, library.prefs) { video ->
+            channelPermits.withPermit { ExtractorRepository.video(repository.stream(video.url)) }
+        }
+        return result.copy(state = result.state.copy(items = verified))
     }
     fun showPrepared() {
         val key=Route(RouteKind.HOME).key
@@ -508,8 +532,8 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
     }
     private var musicDiscoveryPage = 0
     /** Bounded metadata enrichment for unknown-date candidates when eligible supply is low (Section 3). */
-    private suspend fun enrichUnknownDates(pool: List<Video>, limit: Int = 3): List<Video> {
-        if (PlaybackService.playing.value) return pool
+    private suspend fun enrichUnknownDates(pool: List<Video>, limit: Int = 3, allowWhilePlaying: Boolean = false): List<Video> {
+        if (!allowWhilePlaying && PlaybackService.playing.value) return pool
         val unknown = pool.filter { it.kind == ItemKind.VIDEO && !it.liveNow && it.uploadedAt <= 0L }.take(limit)
         if (unknown.isEmpty()) return pool
         val resolved = supervisorScope {
@@ -594,7 +618,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         val id=canonicalVideoUrl(v.url)
         val next=when(action) {
             "more" -> p.copy(boosts=(p.boosts+("${if (route.destination == DestinationId.MUSIC) "music" else v.short.toString()}:$id" to v.title)).toList().takeLast(40).toMap())
-            "mute" -> p.copy(muted=p.muted+listOfNotNull(channelId(v.authorUrl)))
+            "mute" -> p.copy(muted=p.muted+listOfNotNull(channelId(v.authorUrl) ?: providerChannelHandle(v.authorUrl)))
             "block" -> p.copy(blocked=p.blocked+v.creator())
             else -> p.copy(hidden=(p.hidden+id).toList().takeLast(1000).toSet())
         }
@@ -1085,7 +1109,8 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                             musicDiscoveryPage = 0
                             FeedResult(FeedState(items = fetchMusicCandidates(library, profile, 0)), null)
                         }
-                        custom != null -> customItems(custom, null)
+                        custom != null -> customItems(custom, null, refresh)
+                        target.isPodcastsDestination() -> topicItems(target, null, null, refresh)
                         target.kind == RouteKind.SHORTS -> repository.first(request) { batch ->
                             withContext(Dispatchers.Main.immediate) {
                                 if (generations[target.key] == generation) {
@@ -1101,7 +1126,8 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                     var hasMore = result.state.hasMore
                     if (target.suggested) {
                         if (!isMusic && FeedPolicy(library, target).filter(pool).size < 4) {
-                            pool = enrichUnknownDates(pool, limit = 3)
+                            pool = enrichUnknownDates(pool, limit = if (custom != null || target.isPodcastsDestination()) 6 else 3,
+                                allowWhilePlaying = custom != null || target.isPodcastsDestination())
                         }
                         var tries = 0
                         while (FeedPolicy(library, target).filter(pool).distinctBy { it.creator() }.size < 2 && tries++ < 2) {
@@ -1118,6 +1144,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                                 }
                                 !hasMore || cursor == null -> break
                                 custom != null -> customItems(custom, cursor)
+                                target.isPodcastsDestination() -> topicItems(target, null, cursor)
                                 else -> repository.more(cursor)
                             }
                             pool = mergeVideos(pool, next.state.items)
@@ -1194,6 +1221,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         if (target.kind == RouteKind.SUBSCRIPTIONS) { moreSubscriptions(target, state); return }
         val isMainHome = target == Route(RouteKind.HOME)
         val isMusic = target.destination == DestinationId.MUSIC
+        val isTopic = target.destination == DestinationId.CUSTOM_FEED || target.isPodcastsDestination()
         val cursor = cursors[target.key]
         val nextShortSources = if (target.kind == RouteKind.SHORTS && cursor == null) availableShortSources() else emptyList()
         if (cursor == null && !isMainHome && !isMusic && nextShortSources.isEmpty()) {
@@ -1210,12 +1238,18 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                 var strictlyNew = emptyList<Video>()
                 var candidates = emptyList<Video>()
                 var attempts = 0
+                var nextCursor = cursor
                 do {
-                    val incomingRaw = when {
+                    var incomingRaw = when {
                         isMainHome && profile != null -> fetchHomePersonalCandidates(profile, ++homeDiscoveryPage)
                         isMusic && profile != null -> fetchMusicCandidates(library, profile, ++musicDiscoveryPage)
-                        cursor != null -> {
-                            result = library.tabs.find { it.route() == target }?.let { customItems(it, cursor) } ?: repository.more(cursor)
+                        nextCursor != null -> {
+                            val pageCursor = nextCursor!!
+                            result = when {
+                                target.isPodcastsDestination() -> topicItems(target, null, pageCursor)
+                                else -> library.tabs.find { it.route() == target }?.let { customItems(it, pageCursor) } ?: repository.more(pageCursor)
+                            }
+                            nextCursor = result!!.cursor.takeIf { result!!.state.hasMore }
                             result!!.state.items
                         }
                         else -> {
@@ -1225,11 +1259,14 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                     ensureActive()
+                    if (isTopic && incomingRaw.isNotEmpty()) {
+                        incomingRaw = enrichUnknownDates(incomingRaw, limit = 6, allowWhilePlaying = true)
+                    }
                     if (target.kind == RouteKind.SEARCH) originals[target.key] = mergeVideos(originals[target.key].orEmpty(), incomingRaw)
                     strictlyNew = (incomingRaw + deferred[target.key].orEmpty()).filter { canonicalVideoUrl(it.url) !in existingIds }
                     candidates = rank(target, strictlyNew, priorTail = currentItems.takeLast(4), allowAi = !(isMainHome || isMusic))
                     attempts++
-                } while ((isMainHome || isMusic) && candidates.isEmpty() && attempts < 3)
+                } while ((isMainHome || isMusic || isTopic && nextCursor != null) && candidates.isEmpty() && attempts < 3)
                 // Keep the existing viewport stable as new pages are appended.
                 val merged = FeedPolicy(library, target).filter(mergeVideos(currentItems, candidates))
                 if(target.suggested) {
@@ -1241,7 +1278,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                     target.kind == RouteKind.SHORTS -> result?.state?.hasMore == true || availableShortSources().isNotEmpty()
                     else -> result?.state?.hasMore == true
                 }
-                val noNewResults = (isMainHome || isMusic) && candidates.isEmpty()
+                val noNewResults = (isMainHome || isMusic || isTopic) && candidates.isEmpty()
                 feeds[target.key] = state.copy(items = merged, loading = false, hasMore = nextHasMore,
                     error = if (noNewResults) "No new matches right now. Tap Retry to search more sources." else null)
                 if (result != null) cursors[target.key] = result!!.cursor.takeIf { result!!.state.hasMore }
