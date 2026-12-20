@@ -93,6 +93,35 @@ object RecommendationEngine {
         return seed?.let { "${it.author} $label" }
     }
 
+    /** Prioritize subscriptions by recent engagement and freshness so the initial Subs batch feels alive immediately. */
+    fun prioritizedSubscriptions(library: LibraryData, now: Long = System.currentTimeMillis()): List<Subscription> {
+        val subs = library.subscriptions
+            .filterNot { suppressedChannel(it.url, library.prefs) }
+            .distinctBy { channelId(it.url) ?: canonicalChannelUrl(it.url) }
+        if (subs.size <= 16) return subs
+        val affinity = HashMap<String, Double>()
+        for (signal in library.signals.take(150)) {
+            if (signal.negative() || signal.abandoned || signal.authorUrl.isBlank()) continue
+            val key = channelId(signal.authorUrl) ?: canonicalChannelUrl(signal.authorUrl)
+            val w = min(2.0, signal.effectiveMs / 60_000.0) * recency(signal.updatedAt, now)
+            affinity[key] = (affinity[key] ?: 0.0) + w
+        }
+        return subs.mapIndexed { index, sub ->
+            val key = channelId(sub.url) ?: canonicalChannelUrl(sub.url)
+            // Blend watch engagement with recency of subscription (newer subscriptions sit at the end of the list).
+            val recencyTie = index.toDouble() / subs.size.coerceAtLeast(1) * 0.25
+            sub to ((affinity[key] ?: 0.0) + recencyTie)
+        }.sortedByDescending { it.second }.map { it.first }
+    }
+
+    /** Pick a bounded rotating slice of followed channels to check for active live broadcasts. */
+    fun liveSubscriptionChannels(library: LibraryData, slot: Long = 0L, now: Long = System.currentTimeMillis()): List<String> {
+        val prioritized = prioritizedSubscriptions(library, now)
+            .map { canonicalChannelUrl(it.url) }
+            .filter { it.startsWith("https://") }
+        return prioritized.rotateBy(slot * 2).take(4)
+    }
+
     /** Reserve discovery slots for followed channels even with a long watch history. */
     fun discoveryChannelUrls(library: LibraryData, now: Long = System.currentTimeMillis()): List<String> {
         val followed = library.subscriptions.map { it.url }.filter { it.isNotBlank() && !suppressedChannel(it, library.prefs) }.distinct()
@@ -232,14 +261,16 @@ object RecommendationEngine {
             for (i in 0 until count) {
                 val topic = rotated[i]
                 val expanded = DiscoveryTopics.expand(topic)
-                val hasNativeScript = expanded.any { it in '\u0600'..'\u06FF' } || expanded.contains('é') || expanded.contains('ü') || expanded.contains('ö')
+                val hasNativeScript = expanded.any { it.code >= 128 && Character.isLetter(it) }
                 val lang = if (!hasNativeScript && langs.isNotEmpty()) langs[((slot + i) % langs.size).toInt().let { if (it < 0) it + langs.size else it }] else null
+                val freshBias = ((slot + i) % 2L == 1L)
                 val query = when {
-                    (lang == "ar" || lang == "ary") && !hasNativeScript -> "$expanded بالعربية"
-                    lang == "fr" && !hasNativeScript -> "$expanded en français"
-                    lang == "de" && !hasNativeScript -> "$expanded auf Deutsch"
-                    expanded.contains(' ') -> expanded
-                    else -> "$expanded videos"
+                    (lang == "ar" || lang == "ary") && !hasNativeScript -> if (freshBias) "$expanded جديد بالعربية" else "$expanded بالعربية"
+                    lang == "fr" && !hasNativeScript -> if (freshBias) "$expanded nouveau en français" else "$expanded en français"
+                    lang == "de" && !hasNativeScript -> if (freshBias) "$expanded neu auf Deutsch" else "$expanded auf Deutsch"
+                    lang == "es" && !hasNativeScript -> if (freshBias) "$expanded nuevo en español" else "$expanded en español"
+                    expanded.contains(' ') -> if (freshBias && !hasNativeScript) "$expanded latest" else expanded
+                    else -> if (freshBias && !hasNativeScript) "$expanded latest" else "$expanded videos"
                 }
                 sources.add(HomeSource.Search(query, topic))
             }

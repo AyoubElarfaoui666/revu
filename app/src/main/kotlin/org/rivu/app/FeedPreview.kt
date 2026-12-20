@@ -97,8 +97,11 @@ private fun currentNetwork(manager: ConnectivityManager): PreviewNetwork = runCa
 }
 
 private class PreviewPlayer(context: Context, private val firstFrame: () -> Unit) : Player.Listener {
-    private val http = DefaultHttpDataSource.Factory().setUserAgent("Mozilla/5.0")
+    private val http = DefaultHttpDataSource.Factory()
+        .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
         .setDefaultRequestProperties(mapOf("Referer" to "https://www.youtube.com/"))
+        .setConnectTimeoutMs(10_000)
+        .setReadTimeoutMs(10_000)
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
         .build().apply {
@@ -136,7 +139,7 @@ private class PreviewPlayer(context: Context, private val firstFrame: () -> Unit
     DisposableEffect(controller) { onDispose { controller.release() } }
     LaunchedEffect(controller, video.url) {
         try {
-            val info = repository.stream(video.url)
+            val info = repository.stream(video.url, priority = false)
             controller.play(PlaybackSources(info).candidates("360p"))
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { /* Keep the thumbnail when a preview is unavailable. */ }

@@ -171,4 +171,38 @@ class HybridTest {
         val ranked = HybridRanker.rank(candidates, library, Route(RouteKind.HOME))
         assertEquals("tech", ranked.first().video.url)
     }
+
+    @Test fun customFeedRanksByTopicNotTabNameAndLiveBoostsFollowedChannels() {
+        val now = 1_800_000_000_000L
+        val custom = UserFeed(id = "study-1", name = "My Tab", topic = "Kotlin", origin = "user")
+        val lib = LibraryData(
+            subscriptions = listOf(Subscription("https://www.youtube.com/channel/UC" + "A".repeat(22), "Fav Live", "")),
+            custom = listOf(custom),
+        )
+        val kotlinVid = Video("https://www.youtube.com/watch?v=kotlin00001", "Kotlin coroutines deep dive", authorUrl = "https://www.youtube.com/channel/UC" + "K".repeat(22), uploadedAt = now - 2 * HOUR)
+        val tabNameVid = Video("https://www.youtube.com/watch?v=mytab000002", "My Tab unboxing review", authorUrl = "https://www.youtube.com/channel/UC" + "M".repeat(22), uploadedAt = now - 2 * HOUR)
+        val rankedCustom = HybridRanker.rank(listOf(tabNameVid, kotlinVid), lib, custom.route(), now)
+        assertEquals(kotlinVid.url, rankedCustom.first().video.url)
+
+        val followedLive = Video("https://www.youtube.com/watch?v=live0000001", "Live Q&A stream", author = "Fav Live", authorUrl = "https://www.youtube.com/channel/UC" + "A".repeat(22), duration = -1, views = 500, liveNow = true, observed = now)
+        val randomLive = Video("https://www.youtube.com/watch?v=live0000002", "Random live stream", author = "Other", authorUrl = "https://www.youtube.com/channel/UC" + "B".repeat(22), duration = -1, views = 5000, liveNow = true, observed = now)
+        val rankedLive = HybridRanker.rank(listOf(randomLive, followedLive), lib, Route.live(), now)
+        assertEquals(followedLive.url, rankedLive.first().video.url)
+        assertTrue(rankedLive.first().reason.contains("Live now", ignoreCase = true))
+    }
+
+    @Test fun prioritizedSubscriptionsPutsEngagedChannelsInInitialBatch() {
+        val now = 1_800_000_000_000L
+        val subs = List(24) { i ->
+            Subscription("https://www.youtube.com/channel/UC" + ('A' + i).toString().repeat(22), "Channel $i", "")
+        }
+        val fav = subs[20]
+        val lib = LibraryData(
+            subscriptions = subs,
+            signals = listOf(ViewSignal("https://www.youtube.com/watch?v=fav00000001", 300_000, now - HOUR, authorUrl = fav.url, effectiveMs = 300_000)),
+        )
+        val prioritized = RecommendationEngine.prioritizedSubscriptions(lib, now)
+        assertEquals(fav.url, prioritized.first().url)
+        assertEquals(24, prioritized.size)
+    }
 }

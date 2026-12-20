@@ -65,4 +65,61 @@ class TopicDiscoveryTest {
         assertTrue(topicDiscoveryQueries(Route.podcasts(), null).size >= 2)
         assertTrue(topicDiscoveryQueries(Route.home(), null).isEmpty())
     }
+
+    @Test fun personalizedPodcastsAndLiveRespectTopicsAndExcludedLanguages() {
+        val prefs = Preferences(topics = listOf("Science", "AI"), languages = listOf("fr", "en"), excludedLanguages = setOf("ar"))
+        val lib = LibraryData(prefs = prefs)
+        val podcasts = topicDiscoveryQueries(Route.podcasts(), null, lib, slot = 0L)
+        assertTrue(podcasts.any { it.contains("Science", ignoreCase = true) || it.contains("AI", ignoreCase = true) })
+        assertTrue(podcasts.any { it.contains("français", ignoreCase = true) })
+        assertTrue(podcasts.none { it.contains("بودكاست") })
+
+        val liveQueries = topicDiscoveryQueries(Route.live(), null, lib, slot = 0L)
+        assertTrue(liveQueries.size >= 2)
+        assertTrue(liveQueries.any { it.contains("live", ignoreCase = true) || it.contains("direct", ignoreCase = true) })
+        assertTrue(liveQueries.none { it.contains("بث") })
+    }
+
+    @Test fun podcastRegexHandlesArabicDefiniteArticleAndCompoundsAndLiveAcceptsHandles() {
+        val arabicDefinite = video("ar_pod", title = "البودكاست الأسبوعي مع ضيف جديد").copy(duration = 1800)
+        val germanCompound = video("de_pod", title = "Wissenschaftspodcast Folge 42").copy(duration = 1800)
+        val nonPodcast = video("match", title = "Full football match 90 min").copy(duration = 5400)
+        val filtered = FeedPolicy(LibraryData(), Route.podcasts(), now).filter(listOf(arabicDefinite, germanCompound, nonPodcast))
+        assertEquals(listOf(arabicDefinite.url, germanCompound.url), filtered.map { it.url })
+
+        val liveHandle = video("live_h", title = "Live coding session").copy(liveNow = true, duration = -1, observed = now - 5_000L)
+        assertEquals(listOf(liveHandle.url), FeedPolicy(LibraryData(), Route.live(), now).filter(listOf(liveHandle)).map { it.url })
+        val blockedLive = LibraryData(prefs = Preferences(blocked = setOf(liveHandle.authorUrl)))
+        assertTrue(FeedPolicy(blockedLive, Route.live(), now).filter(listOf(liveHandle)).isEmpty())
+    }
+
+    @Test fun customFeedStemMatchingAndLanguageProbePrioritization() = runBlocking {
+        val recipeFeed = UserFeed(id = "cook", name = "Cooking", topic = "recipes", origin = "user")
+        assertTrue(recipeFeed.matches(video("r1", title = "Moroccan Tagine Recipe Step by Step")))
+        val docFeed = UserFeed(id = "docs", name = "Docs", topic = "documentaries", origin = "user")
+        assertTrue(docFeed.matches(video("d1", title = "Space Exploration Documentary")))
+        val arabicFeed = UserFeed(id = "code", name = "Code", topic = "البرمجة", origin = "user")
+        assertTrue(arabicFeed.matches(video("c1", title = "تعلم برمجة التطبيقات للمبتدئين")))
+
+        // When >8 candidates exist, candidates whose title hints the requested language are probed first.
+        val englishDistractors = List(9) { i -> video("en$i", title = "German lesson part $i for beginners") }
+        val arabicTarget = video("ar_target", title = "German lesson شرح دروس الألمانية بالعربية")
+        val probed = mutableListOf<String>()
+        val enriched = enrichCustomFeedLanguage(englishDistractors + arabicTarget, feed, Preferences(), now) { v ->
+            probed.add(v.url)
+            if (v.url == arabicTarget.url) v.copy(language = "ar") else v.copy(language = "en")
+        }
+        assertEquals(8, probed.size)
+        assertEquals(arabicTarget.url, probed.first())
+        val matched = FeedPolicy(LibraryData(custom = listOf(feed)), feed.route(), now).filter(enriched)
+        assertEquals(listOf(arabicTarget.url), matched.map { it.url })
+    }
+
+    @Test fun subsAcceptsHandleSubscriptionUntilUpgradedToChannelId() {
+        val handle = "https://www.youtube.com/@favcreator"
+        val lib = LibraryData(subscriptions = listOf(Subscription(handle, "Fav Creator", "")))
+        val upload = video("sub1", title = "Fresh upload").copy(authorUrl = handle)
+        val stranger = video("sub2", title = "Stranger upload").copy(authorUrl = "https://www.youtube.com/@other")
+        assertEquals(listOf(upload.url), FeedPolicy(lib, Route.subs(), now).filter(listOf(upload, stranger)).map { it.url })
+    }
 }

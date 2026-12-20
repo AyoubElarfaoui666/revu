@@ -79,7 +79,9 @@ import kotlin.math.roundToInt
     }
     val visibilityListener = remember { PlayerView.ControllerVisibilityListener { visibility -> onVisibility(visibility == android.view.View.VISIBLE) } }
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
-        if (player != null && vm.streamInfo != null && loaded?.url == vm.streamInfo?.url) AndroidView(
+        val streamCanonical = vm.streamInfo?.url?.let(::canonicalVideoUrl)
+        val loadedCanonical = loaded?.url?.let(::canonicalVideoUrl)
+        if (player != null && streamCanonical != null && loadedCanonical == streamCanonical) AndroidView(
             factory = { ctx -> (android.view.LayoutInflater.from(ctx).inflate(R.layout.rivu_player_view, android.widget.FrameLayout(ctx), false) as PlayerView).apply {
                 useController = controls; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                 setKeepContentOnPlayerReset(true)
@@ -103,7 +105,7 @@ import kotlin.math.roundToInt
         if (showingFrame && transitionFrame != null) {
             Image(transitionFrame, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         }
-        if ((vm.streamInfo == null || (!vm.holdingLastFrame && firstFrame?.url != vm.streamInfo?.url)) && vm.selected?.thumbnail?.isNotBlank() == true) {
+        if ((streamCanonical == null || (!vm.holdingLastFrame && firstFrame?.url != streamCanonical)) && vm.selected?.thumbnail?.isNotBlank() == true) {
             coil.compose.AsyncImage(vm.selected?.thumbnail, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         }
         if (vm.streamLoading) {
@@ -266,8 +268,8 @@ import kotlin.math.roundToInt
             }
             if (fullscreen && controlsVisible) {
                 val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
-                val liked = vm.library.liked.any { canonicalVideoUrl(it.url) == videoId }
-                val saved = vm.library.saved.any { canonicalVideoUrl(it.url) == videoId }
+                val liked = remember(vm.library.liked, videoId) { vm.library.liked.any { canonicalVideoUrl(it.url) == videoId } }
+                val saved = remember(vm.library.saved, videoId) { vm.library.saved.any { canonicalVideoUrl(it.url) == videoId } }
                 Row(Modifier.align(Alignment.BottomStart).padding(start = fullscreenSideInset, bottom = 8.dp)
                     .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .65f)),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -301,8 +303,10 @@ import kotlin.math.roundToInt
                             if ((info?.uploaderSubscriberCount ?: -1) >= 0) Text("${compactCount(info!!.uploaderSubscriberCount)} subscribers", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    val targetChannel = channelId(video.authorUrl) ?: canonicalChannelUrl(video.authorUrl)
-                    val subscribed = vm.library.subscriptions.any { (channelId(it.url) ?: canonicalChannelUrl(it.url)) == targetChannel }
+                    val targetChannel = remember(video.authorUrl) { channelId(video.authorUrl) ?: canonicalChannelUrl(video.authorUrl) }
+                    val subscribed = remember(vm.library.subscriptions, targetChannel) {
+                        vm.library.subscriptions.any { (channelId(it.url) ?: canonicalChannelUrl(it.url)) == targetChannel }
+                    }
                     Button({ vm.subscribe(Subscription(canonicalChannelUrl(video.authorUrl), video.author, video.avatar)) }, enabled = video.authorUrl.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(containerColor = if (subscribed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.onSurface,
                             contentColor = if (subscribed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface)) { Text(if (subscribed) "Subscribed" else "Subscribe", fontSize = 13.sp) }
@@ -310,12 +314,12 @@ import kotlin.math.roundToInt
             }
             item(key = "watch-actions", contentType = "watch-actions") {
                 val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
+                val liked = remember(vm.library.liked, videoId) { vm.library.liked.any { canonicalVideoUrl(it.url) == videoId } }
+                val saved = remember(vm.library.saved, videoId) { vm.library.saved.any { canonicalVideoUrl(it.url) == videoId } }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val liked = vm.library.liked.any { canonicalVideoUrl(it.url) == videoId }
                     ActionPill(if (liked) "Liked locally" else if ((info?.likeCount ?: -1) >= 0) compactCount(info!!.likeCount) else "Like", Icons.Outlined.ThumbUp, liked) { vm.toggleLike(video) }
                     ActionPill("Share", Icons.AutoMirrored.Outlined.Reply) { shareVideo(context, video) }
                     ActionPill("Download", Icons.Outlined.Download) { vm.prepareDownload(video) }
-                    val saved = vm.library.saved.any { canonicalVideoUrl(it.url) == videoId }
                     ActionPill(if (saved) "Saved" else "Save", if (saved) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.PlaylistAdd, saved) { vm.toggleSave(video) }
                     ActionPill("Playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) { vm.playlistVideo = video }
                 }

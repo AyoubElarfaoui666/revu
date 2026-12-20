@@ -56,7 +56,9 @@ import androidx.compose.ui.unit.dp
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text(video.title, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2)
         if (video.kind == ItemKind.VIDEO) {
-            LibraryRow(if (vm.library.saved.any { it.url == video.url }) "Remove from Watch later" else "Save to Watch later", icon = Icons.Outlined.Schedule) { vm.toggleSave(video); vm.menuVideo = null }
+            val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
+            val isSaved = remember(vm.library.saved, videoId) { vm.library.saved.any { canonicalVideoUrl(it.url) == videoId } }
+            LibraryRow(if (isSaved) "Remove from Watch later" else "Save to Watch later", icon = Icons.Outlined.Schedule) { vm.toggleSave(video); vm.menuVideo = null }
             LibraryRow("Save to playlist", icon = Icons.AutoMirrored.Outlined.PlaylistAdd) { vm.menuVideo = null; vm.playlistVideo = video }
             LibraryRow(stringResource(R.string.why_video),icon=Icons.Outlined.Info){vm.why(video);vm.menuVideo=null}
             if(!vm.library.prefs.privateMode) {

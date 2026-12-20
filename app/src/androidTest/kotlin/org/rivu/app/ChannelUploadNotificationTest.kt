@@ -25,7 +25,12 @@ class ChannelUploadNotificationTest {
         val id = canonicalVideoUrl(video.url).hashCode() and Int.MAX_VALUE
         try {
             showUpload(context, Subscription("https://www.youtube.com/channel/UC${"A".repeat(22)}", "Example creator", ""), video)
-            val alert = manager.activeNotifications.firstOrNull { it.id == id }?.notification
+            var alert: Notification? = null
+            val deadline = android.os.SystemClock.elapsedRealtime() + 3_000L
+            while (alert == null && android.os.SystemClock.elapsedRealtime() < deadline) {
+                alert = manager.activeNotifications.firstOrNull { it.id == id }?.notification
+                if (alert == null) Thread.sleep(50)
+            }
             assertNotNull("An upload notification should be posted", alert)
             assertEquals(R.drawable.ic_rivu_notification, alert!!.smallIcon.resId)
             assertEquals("Example creator", alert.extras.getCharSequence(Notification.EXTRA_TITLE).toString())

@@ -43,4 +43,11 @@ class CoreTest {
             assertEquals("2 days ago", displayUploadDate("2 days ago"))
         } finally { Locale.setDefault(previous) }
     }
+    @Test fun openLinkExtractorAcceptsHttpBareAndSharedYoutubeLinks() {
+        assertEquals("https://youtu.be/aqz-KE-bpKQ", extractYoutubeLink("Check this out: http://youtu.be/aqz-KE-bpKQ!"))
+        assertEquals("https://www.youtube.com/shorts/aqz-KE-bpKQ", extractYoutubeLink("www.youtube.com/shorts/aqz-KE-bpKQ"))
+        assertEquals("https://youtube.com/@NASA", extractYoutubeLink("https://youtube.com/@NASA"))
+        assertNull(extractYoutubeLink("https://example.com/watch?v=aqz-KE-bpKQ"))
+        assertNull(extractYoutubeLink("not a link"))
+    }
 }

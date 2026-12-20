@@ -549,13 +549,28 @@ internal object HybridRanker {
             if (l.isNotBlank()) langs.merge(l, if (v.language.isBlank()) weight * .12 else weight, Double::plus)
         }
         // Repeatedly shown visible suggestions that were never watched or liked gently decay.
-        for ((impId, count) in p.impressions) {
-            if (count >= 3 && impId !in seen && impId !in liked && impId !in saved) {
-                val idx = videoIds.indexOf(impId)
-                if (idx >= 0) bad.add(model.vector(docs[idx]), 0.16)
+        if (p.impressions.isNotEmpty()) {
+            val indexById = HashMap<String, Int>(videoIds.size * 2)
+            for (i in videoIds.indices) indexById[videoIds[i]] = i
+            for ((impId, count) in p.impressions) {
+                if (count >= 3 && impId !in seen && impId !in liked && impId !in saved) {
+                    val idx = indexById[impId]
+                    if (idx != null) bad.add(model.vector(docs[idx]), 0.16)
+                }
             }
         }
-        val query = vec(if (search) route.value else context?.title ?: route.title)
+        val customFeed = if (route.destination == DestinationId.CUSTOM_FEED) data.tabs.find { it.route() == route } else null
+        val isLiveDest = route.destination == DestinationId.LIVE
+        val isPodcastDest = route.destination == DestinationId.PODCASTS
+        val subscribedCreators = if (isLiveDest) data.subscriptions.mapTo(hashSetOf()) { canonicalChannelUrl(it.url) } else emptySet()
+        val queryText = when {
+            search -> route.value
+            context != null -> context.title
+            customFeed != null -> DiscoveryTopics.expand(customFeed.topic)
+            isLiveDest || isPodcastDest -> ""
+            else -> route.title
+        }
+        val query = vec(queryText)
         val searches = data.searches.take(8).map(::vec)
         val lessons = HashSet<String>()
         for (topic in p.topics) Terms.subject(Terms.words(topic))?.let(lessons::add)
@@ -596,7 +611,11 @@ internal object HybridRanker {
                 maxLang > 0.0 -> (langs[lang] ?: 0.0) / maxLang
                 else -> if (lang == defaultLang) 1.0 else 0.0
             }
-            val fresh = if (v.uploadedAt > 0) decay(now - v.uploadedAt, 1.8) else null
+            val fresh = when {
+                isLiveDest && v.views >= 0 -> (ln(1.0 + v.views.toDouble()) / 12.0).coerceIn(0.0, 1.0)
+                v.uploadedAt > 0 -> decay(now - v.uploadedAt, 1.8)
+                else -> null
+            }
             val duration = if (maxLength > 0.0) (lengths[lengthBucket(v)] ?: 0.0) / maxLength else 0.0
             val satisfaction = if (a != null || hasChannels) 1.0 / (1.0 + exp(1.6 - 2.0 * (a ?: 0.0) - channel - .6 * duration)) else null
             val lexical = maxOf(a ?: 0.0, b ?: 0.0, (recent ?: 0.0) * .45, q)
@@ -628,6 +647,8 @@ internal object HybridRanker {
 
             if (explore) score = .55 * score + .45 * novelty
             if (context != null) score = .45 * score + .4 * q + .15 * (sim ?: q) + if (contextCreator == creator) .1 else 0.0
+            if (isLiveDest && creator in subscribedCreators) score += .18
+            if (isPodcastDest && v.duration in 1200L..10800L) score += .04
 
             if (!search && id in seen) score -= .65
             bad.match(x)?.let { score -= it * .8 }
@@ -637,6 +658,7 @@ internal object HybridRanker {
             val subject = if (lessons.isNotEmpty() && !search) Terms.subject(docs[i]) else null
             if (subject != null) score += if (subject in lessons) .26 else -.25
             val reason = when {
+                isLiveDest && creator in subscribedCreators -> "Live now · ${v.author}"
                 subject != null && subject in lessons -> "Matches a language you study"
                 search -> "Search · ${route.value}"
                 context != null && q > 0 -> "Similar title · ${context.title}"
@@ -644,6 +666,7 @@ internal object HybridRanker {
                 sim != null && sim > .5 -> "Related meaning · ${p.mode.label}"
                 (a ?: 0.0) > .04 -> "Matches a local interest"
                 (recent ?: 0.0) > 0 -> "Matches a recent search"
+                isLiveDest -> "Live broadcast · available now"
                 (fresh ?: 0.0) > .7 -> "Recent upload"
                 else -> "Fresh match · available feed results"
             }

@@ -16,7 +16,18 @@ import androidx.compose.runtime.*
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private val sharedYoutubeRegex = Regex("https?://(?:www\\.|m\\.|music\\.)?(?:youtube\\.com|youtu\\.be)/[^\\s]+", RegexOption.IGNORE_CASE)
+private val sharedYoutubeRegex = Regex("(?:https?://)?(?:www\\.|m\\.|music\\.)?(?:youtube\\.com|youtu\\.be)/[^\\s]+", RegexOption.IGNORE_CASE)
+
+internal fun extractYoutubeLink(raw: String): String? {
+    val matched = sharedYoutubeRegex.find(raw.trim())?.value
+        ?.trimEnd('.', ',', ';', '!', '?', ')', ']', '>', '"', '\'')
+        ?: return null
+    return when {
+        matched.startsWith("https://", ignoreCase = true) -> "https://" + matched.substring(8)
+        matched.startsWith("http://", ignoreCase = true) -> "https://" + matched.substring(7)
+        else -> "https://$matched"
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private val model: RivuViewModel by viewModels()
@@ -54,8 +65,7 @@ class MainActivity : ComponentActivity() {
     private fun receive(intent: Intent?) {
         val url = if (intent?.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT) else intent?.dataString
         if (!url.isNullOrBlank()) {
-            val raw = sharedYoutubeRegex.find(url)?.value?.trimEnd('.', ',', ';', '!', '?', ')', ']', '>', '"', '\'')
-            val link = raw?.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+            val link = extractYoutubeLink(url)
             if (link != null) model.openLinkWhenReady(link) else model.notice = "Open a YouTube video, channel, or playlist link."
         }
     }

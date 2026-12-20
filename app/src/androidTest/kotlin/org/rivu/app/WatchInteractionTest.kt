@@ -46,6 +46,7 @@ class WatchInteractionTest {
             compose.onNodeWithContentDescription("Player settings", useUnmergedTree = true).performClick()
             compose.onNodeWithText("Quality").assertIsDisplayed()
             compose.onNodeWithText("Playback speed").assertIsDisplayed()
+            compose.onNodeWithText("Quality").performClick()
             compose.onNodeWithContentDescription("Close Playback settings", useUnmergedTree = true).performClick()
             if (compose.onAllNodesWithContentDescription("Fullscreen", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) {
                 compose.onNodeWithTag("watch-player").performTouchInput { click(center) }

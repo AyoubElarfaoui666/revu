@@ -1,3 +1,4 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 package org.rivu.app
 
 import androidx.compose.ui.res.stringResource
@@ -92,12 +93,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
     val chromeEnabled = vm.route.kind in setOf(RouteKind.HOME, RouteKind.SEARCH, RouteKind.SUBSCRIPTIONS, RouteKind.LIBRARY, RouteKind.HISTORY, RouteKind.SAVED, RouteKind.LIKED) && !vm.watchExpanded && !vm.searchOpen
     SideEffect { chrome.enabled = chromeEnabled }
     LaunchedEffect(vm.route.key, vm.searchOpen, vm.watchExpanded) { chrome.show() }
-    LaunchedEffect(vm.route.key) {
-        if (vm.route.isLiveDiscovery()) while (true) {
-            delay(5 * 60_000L)
-            vm.load(vm.route, refresh = true)
-        }
-    }
+    var scrollToTopSignal by remember { mutableIntStateOf(0) }
     val snackbars = remember { SnackbarHostState() }
     var openLink by remember { mutableStateOf(false) }
     var newPlaylist by remember { mutableStateOf(false) }
@@ -107,6 +103,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
     var minimizeProgress by remember { mutableFloatStateOf(0f) }
     var settlingPlayer by remember { mutableStateOf(false) }
     var transitionFrame by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(vm.watchExpanded, vm.selected?.url) {
+        if (vm.watchExpanded || vm.selected == null) transitionFrame = null
+    }
     val watchView = remember { arrayOfNulls<androidx.media3.ui.PlayerView>(1) }
     fun settlePlayer(minimize: Boolean) {
         if (settlingPlayer) return
@@ -130,14 +129,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
         }
     }
     vm.editing?.let{FeedEditor(vm,it)}
-    LaunchedEffect(vm.route.key,vm.libraryReady) {
-        var liveCheck=System.currentTimeMillis()
-        while(vm.libraryReady) {
+    LaunchedEffect(vm.route.key, vm.libraryReady) {
+        var liveCheck = System.currentTimeMillis()
+        while (vm.libraryReady) {
             vm.recheck()
-            val now=System.currentTimeMillis()
-            if(vm.route.isLiveDiscovery() && now-liveCheck>=45000 && vm.feeds[vm.route.key]?.loading!=true) {
-                liveCheck=now
-                vm.load(vm.route,true)
+            val now = System.currentTimeMillis()
+            if (vm.route.isLiveDiscovery() && !vm.homeScrolling && now - liveCheck >= 3 * 60_000L && vm.feeds[vm.route.key]?.loading != true) {
+                liveCheck = now
+                vm.load(vm.route, refresh = true, userRefresh = false)
             }
             val expiry = when (vm.route.destination.agePolicy()) {
                 AgePolicy.RECENT_ONLY -> vm.feeds[vm.route.key]?.items?.minOfOrNull {
@@ -146,7 +145,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
                 AgePolicy.LIVE_ONLY -> vm.feeds[vm.route.key]?.items?.minOfOrNull { it.observed + 5 * 60_000L }
                 AgePolicy.ALL_ERAS, AgePolicy.UNRESTRICTED -> null
             }
-            delay(if (expiry == null) 10_000L else (expiry - now).coerceIn(1_000L, 10_000L))
+            delay(if (expiry == null) 15_000L else (expiry - now).coerceIn(2_000L, 15_000L))
         }
     }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -211,8 +210,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
                     }
                 }
             } },
-            bottomBar = { RivuBottomBar(vm, chrome, chromeEnabled) { openLink = true }
-            }, containerColor = if (vm.route.kind == RouteKind.SHORTS) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.background,
+            bottomBar = { if (vm.route.kind != RouteKind.SHORTS) RivuBottomBar(vm, chrome, chromeEnabled, openLink = { openLink = true }, onHomeReselect = { scrollToTopSignal++ }) },
+            containerColor = if (vm.route.kind == RouteKind.SHORTS) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.background,
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().nestedScroll(chrome.connection)) {
                 when (vm.route.kind) {
@@ -220,7 +219,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
                     RouteKind.SETTINGS -> SettingsScreen(vm, { export.launch("rivu-library.json") }, { import.launch("application/json") }, { clearHistory = true })
                     RouteKind.DOWNLOADS -> DownloadsScreen(vm)
                     RouteKind.SHORTS -> ShortsScreen(vm, activity)
-                    else -> routeStates.SaveableStateProvider(vm.route.key) { FeedScreen(vm) }
+                    else -> routeStates.SaveableStateProvider(vm.route.key) { FeedScreen(vm, scrollToTopSignal) }
                 }
             }
         }
@@ -259,8 +258,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (vm.watchExpanded) 8.dp else 88.dp))
     }
     }
-    if (openLink) TextEntryDialog("Open a YouTube link", "Video, channel, or playlist URL", "Open", { openLink = false }) {
-        if (it.trim().startsWith("https://")) { vm.search(it); openLink = false } else vm.notice = "Paste a complete https:// YouTube link."
+    if (openLink) TextEntryDialog("Open a YouTube link", "Video, channel, or playlist URL", "Open", { openLink = false }) { raw ->
+        val link = extractYoutubeLink(raw)
+        if (link != null) { vm.search(link); openLink = false } else vm.notice = "Paste a complete YouTube video, Short, channel, or playlist link."
     }
     if (newPlaylist) TextEntryDialog("New playlist", "Playlist name", "Create", { newPlaylist = false }) { vm.addPlaylist(it, null); newPlaylist = false }
     if (clearHistory) AlertDialog(onDismissRequest = { clearHistory = false }, title = { Text("Clear watch history?") },
@@ -288,10 +288,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
     }
 }
 
-@Composable private fun RivuBottomBar(vm: RivuViewModel, chrome: ScrollChrome, chromeEnabled: Boolean, openLink: () -> Unit) {
-    val short = vm.route.kind == RouteKind.SHORTS
-    val background = if (short) Color.Black else MaterialTheme.colorScheme.surface
-    val foreground = if (short) Color.White else MaterialTheme.colorScheme.onSurface
+private data class BottomNavItem(val label: String, val kind: RouteKind?, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private val bottomNavItems = listOf(
+    BottomNavItem("Home", RouteKind.HOME, Icons.Outlined.Home),
+    BottomNavItem("Open link", null, Icons.Outlined.AddCircleOutline),
+    BottomNavItem("You", RouteKind.LIBRARY, Icons.Outlined.AccountCircle),
+)
+
+@Composable private fun RivuBottomBar(vm: RivuViewModel, chrome: ScrollChrome, chromeEnabled: Boolean, openLink: () -> Unit, onHomeReselect: () -> Unit) {
+    val background = MaterialTheme.colorScheme.surface
+    val foreground = MaterialTheme.colorScheme.onSurface
     Column(Modifier.background(background).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         Column(Modifier.clipToBounds().layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
@@ -299,11 +305,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
             layout(placeable.width, placeable.height - hidden) { placeable.placeRelative(0, 0) }
         }) {
             HorizontalDivider(thickness = .5.dp)
-            Row(Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-                data class Nav(val label: String, val kind: RouteKind?, val icon: androidx.compose.ui.graphics.vector.ImageVector)
-                val tabs = listOf(Nav("Home", RouteKind.HOME, Icons.Outlined.Home), Nav("Shorts", RouteKind.SHORTS, RivuIcons.Shorts),
-                    Nav("Open link", null, Icons.Outlined.AddCircleOutline), Nav("You", RouteKind.LIBRARY, Icons.Outlined.AccountCircle))
-                tabs.forEach { nav ->
+            Row(Modifier.fillMaxWidth().selectableGroup().testTag("bottom-nav"), verticalAlignment = Alignment.CenterVertically) {
+                bottomNavItems.forEach { nav ->
                     val selected = when (nav.kind) {
                         RouteKind.LIBRARY -> vm.route.kind in setOf(RouteKind.LIBRARY, RouteKind.HISTORY, RouteKind.SAVED, RouteKind.LIKED, RouteKind.DOWNLOADS, RouteKind.LOCAL_PLAYLIST, RouteKind.SETTINGS)
                         RouteKind.HOME -> vm.route.kind in setOf(RouteKind.HOME, RouteKind.SUBSCRIPTIONS)
@@ -311,7 +314,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
                     }
                     val iconScale by animateFloatAsState(if (selected) 1f else .94f, animationSpec = tween(160), label = "navigation icon")
                     Column(Modifier.weight(1f).height(64.dp).selectable(selected = selected, role = Role.Tab, onClick = {
-                        if (nav.kind == null) openLink() else vm.navigate(Route(nav.kind), true)
+                        if (nav.kind == null) openLink()
+                        else if (nav.kind == RouteKind.HOME && vm.route == Route.home()) onHomeReselect()
+                        else vm.navigate(Route(nav.kind), true)
                     }).semantics { contentDescription = nav.label }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Icon(when {
                             selected && nav.kind == RouteKind.HOME -> Icons.Filled.Home
@@ -371,7 +376,7 @@ fun routeTitle(route: Route) = when (route.kind) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun FeedScreen(vm: RivuViewModel) {
+@Composable fun FeedScreen(vm: RivuViewModel, scrollToTopSignal: Int = 0) {
     val route = vm.route
     val storedState = vm.feeds[route.key] ?: FeedState()
     var historySearch by remember(route.key) { mutableStateOf("") }
@@ -381,7 +386,7 @@ fun routeTitle(route: Route) = when (route.kind) {
     var showPlaylistSort by remember(route.key) { mutableStateOf(false) }
     var showSearchFilters by remember(route.value) { mutableStateOf(false) }
     val searchFilters = if (route.kind == RouteKind.SEARCH) vm.searchFilters(route.value) else SearchRefinements()
-    val refiningSearch = route.kind == RouteKind.SEARCH && (searchFilters.activeCount > 0 || route.filter in setOf("shorts", "live"))
+    val refiningSearch = route.kind == RouteKind.SEARCH && (searchFilters.activeCount > 0 || route.filter == "live")
     val local = remember(route.key, vm.library, historySearch) { when (route.kind) {
         RouteKind.HISTORY -> vm.library.history.filter { it.title.contains(historySearch, true) || it.author.contains(historySearch, true) }
         RouteKind.SAVED -> vm.library.saved
@@ -398,6 +403,9 @@ fun routeTitle(route: Route) = when (route.kind) {
     val showingShorts = chosenShorts ?: (hasShorts && !hasVideos)
     val showFormatTabs = separateFormats && (hasShorts || showingShorts || route.kind == RouteKind.PLAYLIST)
     val listState = rememberLazyListState()
+    LaunchedEffect(scrollToTopSignal) {
+        if (scrollToTopSignal > 0 && route == Route.home()) listState.animateScrollToItem(0)
+    }
     LaunchedEffect(route.key) { vm.load(route) }
     LaunchedEffect(route.key,listState) {
         if(route.kind==RouteKind.HOME) try {
@@ -647,8 +655,8 @@ fun routeTitle(route: Route) = when (route.kind) {
                         TextButton({expanded=!expanded},Modifier.padding(horizontal=12.dp)) {
                             Text(if(expanded) "Show less" else "More from this channel ("+(row.size-1)+")")
                         }
-                        if(expanded) row.drop(1).forEach { video ->
-                            FeedVideoCard(video,displayedItems.indexOf(video),vm,route,displayedItems,false)
+                        if (expanded) row.drop(1).forEach { video ->
+                            FeedVideoCard(video, 0, vm, route, displayedItems, false)
                         }
                     }
                     if (route.kind == RouteKind.HOME && ((rows.size == 1 && row.size == 1) || (rowIndex == rows.lastIndex && !state.hasMore && vm.hasDeferredVideos(route.key)))) {
@@ -719,9 +727,22 @@ fun routeTitle(route: Route) = when (route.kind) {
 }
 
 @Composable private fun FeedVideoCard(video: Video, index: Int, vm: RivuViewModel, route: Route, displayedItems: List<Video>, preview: Boolean) {
-    VideoCard(video, { if (route.kind in setOf(RouteKind.PLAYLIST, RouteKind.LOCAL_PLAYLIST, RouteKind.SAVED, RouteKind.LIKED) && video.kind == ItemKind.VIDEO) vm.playPlaylist(displayedItems, index) else vm.open(video) }, { if (video.authorUrl.isNotBlank()) vm.navigate(Route(RouteKind.CHANNEL, video.authorUrl, video.author)) }, { vm.menuVideo = video },
+    VideoCard(
+        video,
+        onOpen = {
+            when {
+                route.kind in setOf(RouteKind.PLAYLIST, RouteKind.LOCAL_PLAYLIST, RouteKind.SAVED, RouteKind.LIKED) && video.kind == ItemKind.VIDEO ->
+                    vm.playPlaylist(displayedItems, index)
+                video.kind == ItemKind.VIDEO && video.short ->
+                    vm.open(video, displayedItems.filter { it.kind == ItemKind.VIDEO && it.short })
+                else -> vm.open(video)
+            }
+        },
+        onChannel = { if (video.authorUrl.isNotBlank()) vm.navigate(Route(RouteKind.CHANNEL, video.authorUrl, video.author)) },
+        onMenu = { vm.menuVideo = video },
         compact = route.kind in setOf(RouteKind.HISTORY, RouteKind.SAVED, RouteKind.LIKED, RouteKind.LOCAL_PLAYLIST, RouteKind.PLAYLIST),
-        preview = if (preview) ({ FeedPreview(video, vm.repository) }) else null)
+        preview = if (preview) ({ FeedPreview(video, vm.repository) }) else null,
+    )
 }
 
 @Composable private fun PlaylistHeader(title: String, videos: List<Video>, hasMore: Boolean, local: Boolean, onPlay: () -> Unit, onShuffle: (() -> Unit)?) {

@@ -83,7 +83,16 @@ internal class PlaybackSources(info: StreamInfo) {
         ).distinct()
 
     fun candidates(quality: String, audioTrackId: String? = null): List<PlaybackSource> {
-        val selectedAudio = audioTrackId?.let { id -> audioStreams.firstOrNull { audioId(it) == id }?.track() }
+        val matchingAudios = if (audioTrackId != null) {
+            audioStreams.filter { audioId(it) == audioTrackId }
+        } else {
+            val defaultId = audioStreams.firstOrNull()?.let(::audioId)
+            if (defaultId != null) audioStreams.filter { audioId(it) == defaultId } else audioStreams
+        }
+        val selectedAudio = matchingAudios.firstOrNull()?.track()
+        val alternateAudio = matchingAudios.drop(1).firstOrNull {
+            it.content != selectedAudio?.url && it.format?.mimeType != selectedAudio?.mime
+        }?.track() ?: matchingAudios.drop(1).firstOrNull { it.content != selectedAudio?.url }?.track()
         // Never silently substitute a different language after the user selected one.
         if (audioTrackId != null && selectedAudio == null) return emptyList()
         val target = if (quality == "Auto") 720 else height(quality)
@@ -95,11 +104,11 @@ internal class PlaybackSources(info: StreamInfo) {
                 .thenBy(::codecCompatibilityRank)
                 .thenByDescending { it.format?.mimeType == "video/mp4" },
         )
-        fun pick(stream: VideoStream) =
-            PlaybackSource(stream.track(), if (stream.isVideoOnly()) selectedAudio ?: audio else null)
+        fun pick(stream: VideoStream, overrideAudio: MediaTrack? = null) =
+            PlaybackSource(stream.track(), if (stream.isVideoOnly()) overrideAudio ?: selectedAudio ?: audio else null)
 
-        // Order distinct delivery paths + compatible lower quality + progressive fallback
-        // so an expired/blocked HLS manifest or incompatible AV1 stream recovers cleanly.
+        // Order distinct delivery paths + compatible codec/lower quality + progressive + alternate audio fallback
+        // so an expired/blocked HLS manifest, incompatible AV1 stream, or failed audio stream recovers cleanly.
         return buildList {
             if (quality == "Auto" && audioTrackId == null) addAll(manifests.take(1))
             sorted.firstOrNull()?.let { add(pick(it)) }
@@ -116,9 +125,18 @@ internal class PlaybackSources(info: StreamInfo) {
                 ?: sorted.firstOrNull { height(it.getResolution()) in 1 until initial }?.let { add(pick(it)) }
             // Muxed progressive fallback when available
             sorted.firstOrNull { !it.isVideoOnly() }?.let { add(pick(it)) }
+            // Alternate audio codec/stream fallback for adaptive video-only playback
+            if (alternateAudio != null) {
+                val compatVideo = sorted.firstOrNull { it.isVideoOnly() && codecCompatibilityRank(it) == 0 }
+                    ?: sorted.firstOrNull { it.isVideoOnly() }
+                compatVideo?.let { add(pick(it, alternateAudio)) }
+            }
             if (audioTrackId == null) addAll(manifests)
             sorted.forEach { add(pick(it)) }
-            if (audioOnly) (selectedAudio ?: audio)?.let { add(PlaybackSource(it)) }
-        }.distinct().take(4)
+            if (audioOnly) {
+                (selectedAudio ?: audio)?.let { add(PlaybackSource(it)) }
+                alternateAudio?.let { add(PlaybackSource(it)) }
+            }
+        }.distinct().take(6)
     }
 }

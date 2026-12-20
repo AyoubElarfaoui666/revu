@@ -87,4 +87,13 @@ class ExtractorLiveTest {
         assertTrue("Live continuation must not include recordings", second?.state?.items.orEmpty().all { it.isLiveNow() })
         assertTrue("Expected at least one active broadcast across the first pages", first.state.items.isNotEmpty() || second?.state?.items?.isNotEmpty() == true)
     }
+
+    @Test fun searchWithShortsFilterReturnsPlayableShorts() = runBlocking {
+        val result = repository.first(Route(RouteKind.SEARCH, "coding", "coding", "shorts"))
+        val shorts = searchItemsForType(result.state.items, "shorts")
+        println("RIVU_LIVE_SHORTS_SEARCH: total=${result.state.items.size}, shorts=${shorts.size}")
+        assertTrue("Search filtered by Shorts should return real identified Shorts", shorts.isNotEmpty())
+        val details = repository.stream(shorts.first().url)
+        assertTrue("Short from Search should expose playable stream candidates", PlaybackSources(details).candidates("Auto").isNotEmpty())
+    }
 }

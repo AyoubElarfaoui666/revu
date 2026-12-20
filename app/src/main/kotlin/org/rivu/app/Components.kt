@@ -96,7 +96,7 @@ import coil.compose.AsyncImage
     }
 }
 @Composable fun VideoCard(video: Video, onOpen: () -> Unit, onChannel: () -> Unit, onMenu: () -> Unit, compact: Boolean = false, sharperThumbnail: Boolean = true, preview: (@Composable () -> Unit)? = null) {
-    val details = remember(video, androidx.compose.ui.platform.LocalConfiguration.current.locales) { metadata(video) }
+    val details = remember(video) { metadata(video) }
     if (video.kind == ItemKind.CHANNEL) {
         Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${video.title}", onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -164,9 +164,11 @@ import coil.compose.AsyncImage
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val images = remember(app) { Discovery.get(app).images }
     val checkLocal = !images.isEmpty && original.contains(".ytimg.com")
-    val local by produceState<java.io.File?>(null, original, checkLocal) {
-        value = if (!checkLocal) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { images.cached(original) }
-    }
+    val local = if (checkLocal) {
+        produceState<java.io.File?>(null, original) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { images.cached(original) }
+        }.value
+    } else null
     val preferred = remember(original, sharper) { if (sharper) sharperYouTubeThumbnail(original) else null }
     var source by remember(original, preferred) { mutableStateOf(preferred ?: original) }
     AsyncImage(local ?: source, "Thumbnail: ${video.title}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
@@ -217,29 +219,6 @@ fun metadata(v: Video) = when (v.kind) {
         }
     }
 }
-@Composable fun ShortsShelf(videos: List<Video>, onOpen: (Video) -> Unit) {
-    val shelf = remember(videos) { videos.take(12) }
-    val gradient = remember { androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .9f))) }
-    Column(Modifier.padding(bottom = 16.dp)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.Bolt, null, tint = MaterialTheme.colorScheme.primary)
-            Text("Shorts", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        }
-        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(shelf, key = { it.url }, contentType = { "short" }) { video ->
-                Box(Modifier.width(160.dp).height(272.dp).clip(RoundedCornerShape(4.dp)).background(Color.Black).clickable { onOpen(video) }) {
-                    AsyncImage(video.thumbnail, video.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Box(Modifier.fillMaxSize().background(gradient))
-                    Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-                        Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, lineHeight = 18.sp)
-                        if (video.views >= 0) Text("${compactCount(video.views)} views", color = Color.White, fontSize = 12.sp)
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable fun ContinueWatchingCard(video: Video, positionMs: Long, onResume: () -> Unit, onDismiss: () -> Unit) {
     val totalMs = (video.duration * 1000L).coerceAtLeast(1L)
     val progress = (positionMs.toFloat() / totalMs.toFloat()).coerceIn(0.03f, 0.98f)

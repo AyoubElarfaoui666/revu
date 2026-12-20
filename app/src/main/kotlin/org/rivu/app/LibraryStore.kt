@@ -42,16 +42,21 @@ class LibraryStore(context: Context) {
     }
     fun homePreview(country: String): List<Video> = feedPreview(DestinationId.HOME, country)
     fun homePreview(country: String, items: List<Video>) = feedPreview(DestinationId.HOME, country, items)
-    fun feedPreview(destination: DestinationId, key: String, maxAgeMs: Long = 7 * 24 * 60 * 60_000L): List<Video> = runCatching {
-        val prefKey = if (destination == DestinationId.HOME) "home_preview" else "feed_preview_${destination.name.lowercase()}"
+    fun feedPreview(destination: DestinationId, key: String, maxAgeMs: Long = 7 * 24 * 60 * 60_000L, subKey: String = ""): List<Video> = runCatching {
+        val prefKey = previewPrefKey(destination, subKey)
         val o = JSONObject(prefs.getString(prefKey, "{}")!!)
         val age = System.currentTimeMillis() - o.optLong("savedAt")
         if (o.optString("country") == key && age in 0 until maxAgeMs) videos(o.optJSONArray("items")) else emptyList()
     }.getOrDefault(emptyList())
-    fun feedPreview(destination: DestinationId, key: String, items: List<Video>) {
-        val prefKey = if (destination == DestinationId.HOME) "home_preview" else "feed_preview_${destination.name.lowercase()}"
+    fun feedPreview(destination: DestinationId, key: String, items: List<Video>, subKey: String = "") {
+        val prefKey = previewPrefKey(destination, subKey)
         val o = JSONObject().put("country", key).put("savedAt", System.currentTimeMillis()).put("items", array(items.take(120)))
         prefs.edit { putString(prefKey, o.toString()) }
+    }
+    private fun previewPrefKey(destination: DestinationId, subKey: String): String = when {
+        destination == DestinationId.HOME && subKey.isEmpty() -> "home_preview"
+        subKey.isEmpty() -> "feed_preview_${destination.name.lowercase()}"
+        else -> "feed_preview_${destination.name.lowercase()}_${subKey.hashCode()}"
     }
     fun clearPreview(destination: DestinationId? = null) {
         prefs.edit {

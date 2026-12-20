@@ -166,11 +166,13 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
     var homeScrolling=false
     private var homeLockedCount = 0
     private var homeDiscoveryPage = 0
+    private val refreshNonces = mutableMapOf<String, Long>()
     private val homeSourceCursors = mutableMapOf<String, FeedCursor>()
     private val homeExhaustedSources = mutableSetOf<String>()
     private val musicSourceCursors = mutableMapOf<String, FeedCursor>()
     private val musicExhaustedSources = mutableSetOf<String>()
     private val shortsVisitedChannels = mutableSetOf<String>()
+    private fun discoverySlot(target: Route): Long = (System.currentTimeMillis() / (3 * HOUR)) + (refreshNonces[target.key] ?: 0L)
     var prepared by mutableStateOf(emptyList<Video>()); private set
     var continueWatching by mutableStateOf<Pair<Video, Long>?>(null); private set
     private var dismissedContinueUrl: String? = null
@@ -272,45 +274,93 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         ).filter { it.startsWith("https://") && shortSourceKey(it) !in shortsVisitedChannels }
         .distinctBy(::shortSourceKey).take(3)
 
-    private fun refineNewHomeCandidates(generation: Long, fresh: List<Video>) {
-        if (!library.prefs.ai || !models.state.value.ready || !semantic.active) return
-        val home = Route.home()
-        rankingJobs.remove(home.key)?.cancel()
-        rankingJobs[home.key] = viewModelScope.launch {
+    private fun refineSuggestedCandidates(target: Route, generation: Long, fresh: List<Video>) {
+        if (!library.prefs.ai || !models.state.value.ready || !semantic.active || fresh.isEmpty()) return
+        if (target.kind == RouteKind.SUBSCRIPTIONS || target.kind == RouteKind.SHORTS) return
+        val isMainHome = target == Route.home()
+        rankingJobs.remove(target.key)?.cancel()
+        rankingJobs[target.key] = viewModelScope.launch {
             val profile = withContext(Dispatchers.Default) { library.profile() }
-            val sem = semantic.prepare(profile, home, null, fresh.take(36)) ?: return@launch
-            val reranked = rank(home, fresh, sem = sem, allowAi = false)
-            if (generation != generations[home.key] || scrolled || homeScrolling) return@launch
-            val state = feeds[home.key] ?: return@launch
-            val freshIds = fresh.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
-            if (state.items.take(fresh.size).map { canonicalVideoUrl(it.url) }.toSet() != freshIds) return@launch
-            val updated = FeedPolicy(library, home).filter(mergeVideos(reranked, state.items.filterNot { canonicalVideoUrl(it.url) in freshIds }))
-            feeds[home.key] = state.copy(items = updated)
-            if (library.prefs.learning) {
-                val key = library.previewKey()
-                withContext(Dispatchers.IO) { store.feedPreview(DestinationId.HOME, key, updated) }
+            val sem = semantic.prepare(profile, target, null, fresh.take(36)) ?: return@launch
+            if (generation != generations[target.key]) return@launch
+            val state = feeds[target.key] ?: return@launch
+            if (isMainHome) {
+                if (homeScrolling) return@launch
+                val lockCount = if (scrolled) homeLockedCount.coerceAtMost(state.items.size) else 0
+                val locked = state.items.take(lockCount).filter(::allowed)
+                val lockedIds = locked.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
+                val freshUnseen = fresh.filter { canonicalVideoUrl(it.url) !in lockedIds }
+                if (freshUnseen.isEmpty()) return@launch
+                val reranked = rank(target, freshUnseen, sem = sem, priorTail = locked.takeLast(4), allowAi = false)
+                if (generation != generations[target.key] || homeScrolling) return@launch
+                val latestState = feeds[target.key] ?: return@launch
+                val freshIds = freshUnseen.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
+                val rest = latestState.items.drop(lockCount).filterNot { canonicalVideoUrl(it.url) in freshIds }
+                val updated = FeedPolicy(library, target).filter(mergeVideos(locked, mergeVideos(reranked, rest)))
+                feeds[target.key] = latestState.copy(items = updated)
+                if (library.prefs.learning) {
+                    val key = library.previewKey(DestinationId.HOME)
+                    withContext(Dispatchers.IO) { store.feedPreview(DestinationId.HOME, key, updated) }
+                }
+            } else {
+                val reranked = rank(target, fresh, sem = sem, allowAi = false)
+                if (generation != generations[target.key]) return@launch
+                val latestState = feeds[target.key] ?: return@launch
+                val freshIds = fresh.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
+                val rest = latestState.items.filterNot { canonicalVideoUrl(it.url) in freshIds }
+                val updated = publish(target, mergeVideos(reranked, rest))
+                feeds[target.key] = latestState.copy(items = updated)
+                persistFeedPreview(target, updated)
             }
         }
     }
+    private suspend fun persistFeedPreview(target: Route, items: List<Video>) {
+        if (items.isEmpty() || library.prefs.privateMode) return
+        val dest = target.destination
+        if (dest == DestinationId.HOME && !library.prefs.learning) return
+        if (dest !in setOf(DestinationId.HOME, DestinationId.MUSIC, DestinationId.SUBS, DestinationId.PODCASTS, DestinationId.CUSTOM_FEED)) return
+        val subKey = if (dest == DestinationId.CUSTOM_FEED) target.value else ""
+        val key = library.previewKey(dest)
+        withContext(Dispatchers.IO) { store.feedPreview(dest, key, items, subKey = subKey) }
+    }
     fun recheck() {
-        if(!libraryReady) return
-        for(r in targets.values.toList().filter{it.suggested}) {
-            val state=feeds[r.key]?:continue
-            val items=publish(r,state.items)
-            if(items!=state.items) feeds[r.key]=state.copy(items=items)
+        if (!libraryReady) return
+        val now = System.currentTimeMillis()
+        for (r in targets.values.toList().filter { it.suggested }) {
+            val state = feeds[r.key] ?: continue
+            if (state.items.isEmpty()) continue
+            val policy = FeedPolicy(library, r, now)
+            if (state.items.any { policy.rejection(it) != null }) {
+                val items = policy.publish(state.items)
+                if (items != state.items) feeds[r.key] = state.copy(items = items)
+            }
         }
-        upNext=publish(Route.upNext(),upNext)
-        prepared=publish(Route.home(),prepared)
+        if (upNext.isNotEmpty()) {
+            val upPolicy = FeedPolicy(library, Route.upNext(), now)
+            if (upNext.any { upPolicy.rejection(it) != null }) upNext = upPolicy.publish(upNext)
+        }
+        if (prepared.isNotEmpty()) {
+            val homePolicy = FeedPolicy(library, Route.home(), now)
+            if (prepared.any { homePolicy.rejection(it) != null }) prepared = homePolicy.publish(prepared)
+        }
     }
-    suspend fun preview(f:UserFeed):List<Video> {
-        val draft=f.copy(id="preview",name="Preview")
-        val data=library.copy(custom=listOf(draft))
-        return FeedPolicy(data,draft.route()).publish(customItems(draft,null).state.items).take(4)
+    suspend fun preview(f: UserFeed): List<Video> {
+        val draft = f.copy(id = "preview", name = "Preview")
+        val data = library.copy(custom = listOf(draft))
+        val profile = withContext(Dispatchers.Default) { data.profile() }
+        return FeedPolicy(data, draft.route()).publish(customItems(draft, profile, null).state.items).take(4)
     }
-    private suspend fun topicItems(target: Route, feed: UserFeed?, cursor: FeedCursor?, refresh: Boolean = false): FeedResult {
+    private suspend fun topicItems(
+        target: Route,
+        feed: UserFeed?,
+        profile: LibraryData,
+        cursor: FeedCursor?,
+        refresh: Boolean = false,
+        slot: Long = 0L,
+    ): FeedResult {
         val batches: List<Pair<FeedCursor?, Result<FeedResult>>> = supervisorScope {
             if (cursor == null) {
-                topicDiscoveryQueries(target, feed).map { query -> async {
+                topicDiscoveryQueries(target, feed, profile, slot).map { query -> async {
                     val search = Route(RouteKind.SEARCH, query)
                     null to cancellableResult {
                         channelPermits.withPermit {
@@ -333,14 +383,66 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         }
         val rawItems = successes.fold(emptyList<Video>()) { all, page -> mergeVideos(all, page.state.items) }
         val items = enrichTopicCreators(rawItems, library.prefs) { video ->
-            channelPermits.withPermit { ExtractorRepository.video(repository.stream(video.url)) }
+            channelPermits.withPermit { ExtractorRepository.video(repository.stream(video.url, priority = false)) }
         }
         return FeedResult(FeedState(items = items, hasMore = next.isNotEmpty()), next.takeIf { it.isNotEmpty() }?.let { FeedCursor(null, topicSources = it) })
     }
-    private suspend fun customItems(f: UserFeed, cursor: FeedCursor?, refresh: Boolean = false): FeedResult {
-        val result = topicItems(f.route(), f, cursor, refresh)
+    private suspend fun liveItems(
+        profile: LibraryData,
+        cursor: FeedCursor?,
+        refresh: Boolean = false,
+        slot: Long = 0L,
+    ): FeedResult {
+        val batches: List<Pair<FeedCursor?, Result<FeedResult>>> = supervisorScope {
+            if (cursor == null) {
+                val searchJobs = topicDiscoveryQueries(Route.live(), null, profile, slot).map { query ->
+                    async {
+                        val search = Route(RouteKind.HOME, query, "Live", "videos", DestinationId.LIVE)
+                        null to cancellableResult {
+                            channelPermits.withPermit {
+                                if (refresh) repository.invalidatePage(search)
+                                repository.first(search)
+                            }
+                        }
+                    }
+                }
+                val subChannelJobs = RecommendationEngine.liveSubscriptionChannels(profile, slot).map { channelUrl ->
+                    async {
+                        val channelLive = Route(RouteKind.CHANNEL, channelUrl, filter = "livestreams")
+                        null to cancellableResult {
+                            channelPermits.withPermit {
+                                if (refresh) repository.invalidatePage(channelLive)
+                                val res = repository.first(channelLive)
+                                res.copy(state = res.state.copy(items = res.state.items.filter { it.isLiveNow() }), cursor = null)
+                            }
+                        }
+                    }
+                }
+                (searchJobs + subChannelJobs).awaitAll()
+            } else {
+                cursor.topicSources.map { source ->
+                    async {
+                        source to cancellableResult { channelPermits.withPermit { repository.more(source) } }
+                    }
+                }.awaitAll()
+            }
+        }
+        val successes = batches.mapNotNull { it.second.getOrNull() }
+        if (batches.isNotEmpty() && successes.isEmpty()) throw IOException("Provider unavailable")
+        val next = batches.mapNotNull { (previous, result) ->
+            if (result.isFailure) previous
+            else result.getOrNull()?.let { page -> page.cursor?.takeIf { page.state.hasMore && Page.isValid(it.page) } }
+        }
+        val rawItems = successes.fold(emptyList<Video>()) { all, page -> mergeVideos(all, page.state.items.filter { it.isLiveNow() }) }
+        val items = enrichTopicCreators(rawItems, library.prefs) { video ->
+            channelPermits.withPermit { ExtractorRepository.video(repository.stream(video.url, priority = false)) }
+        }
+        return FeedResult(FeedState(items = items, hasMore = next.isNotEmpty()), next.takeIf { it.isNotEmpty() }?.let { FeedCursor(null, topicSources = it) })
+    }
+    private suspend fun customItems(f: UserFeed, profile: LibraryData, cursor: FeedCursor?, refresh: Boolean = false, slot: Long = 0L): FeedResult {
+        val result = topicItems(f.route(), f, profile, cursor, refresh, slot)
         val verified = enrichCustomFeedLanguage(result.state.items, f, library.prefs) { video ->
-            channelPermits.withPermit { ExtractorRepository.video(repository.stream(video.url)) }
+            channelPermits.withPermit { ExtractorRepository.video(repository.stream(video.url, priority = false)) }
         }
         return result.copy(state = result.state.copy(items = verified))
     }
@@ -436,20 +538,35 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         result.forEach { explanations.put(it.video.url, it.reason) }
         return publish(r,result.map{it.video}).filter(::allowed)
     }
-    private suspend fun fetchHomePersonalCandidates(profile: LibraryData, page: Int): List<Video> {
-        val personalPlan = withContext(Dispatchers.Default) { RecommendationEngine.homeDiscoveryPlan(profile, page) }
-        val discovery = withContext(Dispatchers.Default) { RecommendationEngine.homeColdStartPlan(profile, page) }
+    private suspend fun fetchHomePersonalCandidates(
+        profile: LibraryData,
+        page: Int,
+        onEarlyBatch: (suspend (List<Video>) -> Unit)? = null,
+    ): List<Video> {
+        val effectivePage = page + (refreshNonces[Route.home().key]?.toInt() ?: 0)
+        val personalPlan = withContext(Dispatchers.Default) { RecommendationEngine.homeDiscoveryPlan(profile, effectivePage) }
+        val coldNeeded = when {
+            personalPlan.isEmpty() -> 3
+            personalPlan.size < 3 -> 3 - personalPlan.size
+            profile.prefs.discovery >= 25 -> 1
+            else -> 0
+        }
+        val discovery = if (coldNeeded > 0) withContext(Dispatchers.Default) {
+            RecommendationEngine.homeColdStartPlan(profile, effectivePage).take(coldNeeded)
+        } else emptyList()
         fun key(source: RecommendationEngine.HomeSource): String = when (source) {
             is RecommendationEngine.HomeSource.Search -> "search:${source.query}"
             is RecommendationEngine.HomeSource.Channel -> "channel:${canonicalChannelUrl(source.url)}"
             is RecommendationEngine.HomeSource.Related -> "related:${canonicalVideoUrl(source.seed.url)}"
         }
-        val plan = (personalPlan + discovery.take(if (personalPlan.isEmpty()) 3 else 2))
+        val plan = (personalPlan + discovery)
             .distinctBy(::key).filterNot { key(it) in homeExhaustedSources }
             .filterNot { it is RecommendationEngine.HomeSource.Related && PlaybackService.playing.value }
         if (plan.isEmpty()) return emptyList()
         data class SourceBatch(val sourceKey: String, val items: List<Video>, val reason: String, val cursor: FeedCursor?)
         val cursorsBySource = homeSourceCursors.toMap()
+        val earlyPool = mutableListOf<Video>()
+        var earlyCompleted = 0
         val batches = supervisorScope {
             plan.map { source ->
                 async {
@@ -474,13 +591,22 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                                         "From a channel you follow", res.cursor.takeIf { res.state.hasMore })
                                 }
                                 is RecommendationEngine.HomeSource.Related -> {
-                                    val info = repository.stream(source.seed.url)
+                                    val info = repository.stream(source.seed.url, priority = false)
                                     SourceBatch(sourceKey, info.relatedItems.orEmpty().mapNotNull(ExtractorRepository::mapItem)
                                         .filter { it.kind == ItemKind.VIDEO && !it.short }, "Because you watched · ${source.seed.title}", null)
                                 }
                             }
                         }
-                    }.getOrNull()
+                    }.getOrNull()?.also { batch ->
+                        if (onEarlyBatch != null && batch.items.isNotEmpty()) {
+                            val snapshot = synchronized(earlyPool) {
+                                earlyPool.addAll(batch.items)
+                                earlyCompleted++
+                                if (earlyCompleted == 2) earlyPool.toList() else null
+                            }
+                            if (snapshot != null) onEarlyBatch(snapshot)
+                        }
+                    }
                 }
             }.awaitAll().filterNotNull()
         }
@@ -504,8 +630,9 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
     }
     private suspend fun fetchMusicCandidates(data: LibraryData, profile: LibraryData, page: Int): List<Video> {
         // Seed local liked/saved/playlist/history music BEFORE any recent-only filter (Section 4).
+        val effectivePage = page + (refreshNonces[Route.music().key]?.toInt() ?: 0)
         val localMusic = if (page == 0 && !data.prefs.privateMode) MusicPolicy.localLibraryTracks(data) else emptyList()
-        val queries = withContext(Dispatchers.Default) { MusicPolicy.discoveryQueries(profile, page) }.filterNot { it in musicExhaustedSources }
+        val queries = withContext(Dispatchers.Default) { MusicPolicy.discoveryQueries(profile, effectivePage) }.filterNot { it in musicExhaustedSources }
         val cursorsByQuery = musicSourceCursors.toMap()
         val batches = supervisorScope {
             queries.map { q ->
@@ -540,7 +667,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
             unknown.map { v ->
                 async {
                     cancellableResult {
-                        channelPermits.withPermit { ExtractorRepository.video(repository.stream(v.url)) }
+                        channelPermits.withPermit { ExtractorRepository.video(repository.stream(v.url, priority = false)) }
                     }.getOrNull()
                 }
             }.awaitAll().filterNotNull().associateBy { canonicalVideoUrl(it.url) }
@@ -832,8 +959,8 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                 sampleAt = android.os.SystemClock.elapsedRealtime()
                 val actual = selected
                 val player = PlaybackService.player.value
-                if (playing && actual != null && player?.currentMediaItem?.mediaId == actual.url) {
-                    resetCoverageAnchor(actual, player.currentPosition)
+                if (playing && actual != null && canonicalVideoUrl(player?.currentMediaItem?.mediaId.orEmpty()) == canonicalVideoUrl(actual.url)) {
+                    resetCoverageAnchor(actual, player?.currentPosition ?: 0L)
                     if (!privatePlayback && !library.prefs.privateMode) {
                         val audioLang = PlaybackService.activeAudioLanguage.value
                         val enriched = if (audioLang.isNotBlank() && actual.language != audioLang) actual.copy(language = audioLang) else actual
@@ -848,12 +975,12 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
             PlaybackService.activeAudioLanguage.collect { language ->
                 val actual = selected ?: return@collect
                 val player = PlaybackService.player.value ?: return@collect
-                if (language.isBlank() || actual.language == language || player.currentMediaItem?.mediaId != actual.url || PlaybackService.nowPlaying.value?.url != actual.url) return@collect
+                val actualCanon = canonicalVideoUrl(actual.url)
+                if (language.isBlank() || actual.language == language || canonicalVideoUrl(player.currentMediaItem?.mediaId.orEmpty()) != actualCanon || canonicalVideoUrl(PlaybackService.nowPlaying.value?.url.orEmpty()) != actualCanon) return@collect
                 val enriched = actual.copy(language = language)
                 selected = enriched
                 if (!privatePlayback && !library.prefs.privateMode) {
-                    val id = canonicalVideoUrl(actual.url)
-                    val history = library.history.map { if (canonicalVideoUrl(it.url) == id) it.copy(language = language) else it }
+                    val history = library.history.map { if (canonicalVideoUrl(it.url) == actualCanon) it.copy(language = language) else it }
                     if (history != library.history) change(library.copy(history = history))
                 }
             }
@@ -868,7 +995,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             PlaybackService.firstFrame.collect { frame ->
-                if (holdingLastFrame && frame?.url == streamInfo?.url) holdingLastFrame = false
+                if (holdingLastFrame && frame?.url == streamInfo?.url?.let(::canonicalVideoUrl)) holdingLastFrame = false
             }
         }
     }
@@ -883,7 +1010,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         prefetchJob = viewModelScope.launch {
             try {
                 delay(150)
-                val info = repository.stream(video.url)
+                val info = repository.stream(video.url, priority = false)
                 if (selected?.url != video.url) PlaybackService.preload(getApplication(), info)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (prefetchUrl == video.url) prefetchUrl = null }
@@ -942,7 +1069,11 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
     fun back(): Boolean = when {
         watchExpanded -> { minimizePlayer(); true }
         searchOpen -> { searchOpen = false; true }
-        routes.size > 1 -> { routes.removeAt(routes.lastIndex); true }
+        routes.size > 1 -> {
+            val leaving = routes.removeAt(routes.lastIndex)
+            if (leaving.kind == RouteKind.SHORTS && selected?.short == true) closePlayer()
+            true
+        }
         route.kind != RouteKind.HOME -> { navigate(Route(RouteKind.HOME), true); true }
         else -> false
     }
@@ -997,6 +1128,9 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
     fun load(target: Route, refresh: Boolean = false, userRefresh: Boolean = false) {
         if (target.kind in setOf(RouteKind.LIBRARY, RouteKind.HISTORY, RouteKind.SAVED, RouteKind.LIKED, RouteKind.DOWNLOADS, RouteKind.LOCAL_PLAYLIST, RouteKind.SETTINGS)) return
         if (!libraryReady) return
+        if (userRefresh) {
+            refreshNonces[target.key] = (refreshNonces[target.key] ?: 0L) + 1L
+        }
         if (refresh && target == Route(RouteKind.HOME)) {
             recommendationJob?.cancel()
             homeSourceCursors.clear()
@@ -1032,25 +1166,30 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         generations[target.key]=generation
         deferred.remove(target.key)
         if(refresh) repository.invalidatePage(target)
-        if (target.isLiveDiscovery()) {
-
-            // A broadcast may have ended since the last visit; refresh from current results.
-            if (refresh) feeds[target.key] = FeedState()
-        }
-        val showRefreshIndicator = if (target == Route(RouteKind.HOME)) userRefresh else refresh
+        val showRefreshIndicator = if (target == Route(RouteKind.HOME) || target.isLiveDiscovery()) userRefresh else refresh
         if (showRefreshIndicator) refreshingFeeds = refreshingFeeds + target.key
         feeds[target.key] = (feeds[target.key] ?: FeedState()).copy(loading = true, error = null)
         jobs[target.key] = viewModelScope.launch {
             try {
                 if (target.kind == RouteKind.SUBSCRIPTIONS) {
+                    if (feeds[target.key]?.items.isNullOrEmpty() && !library.prefs.privateMode) {
+                        val cachedSubs = withContext(Dispatchers.IO) {
+                            store.feedPreview(DestinationId.SUBS, library.previewKey(DestinationId.SUBS))
+                        }
+                        val validSubs = publish(target, cachedSubs)
+                        if (validSubs.isNotEmpty() && generations[target.key] == generation) {
+                            feeds[target.key] = FeedState(items = validSubs, loading = true)
+                        }
+                    }
                     val loaded = mutableListOf<Video>()
                     subscriptionCursors.clear()
                     subscriptionPendingUrls.clear()
-                    val allSubs = library.subscriptions
-                        .filterNot { it.url in library.prefs.blocked || canonicalChannelUrl(it.url) in library.prefs.blocked }
-                        .distinctBy { channelId(it.url) ?: canonicalChannelUrl(it.url) }
+                    val allSubs = withContext(Dispatchers.Default) { RecommendationEngine.prioritizedSubscriptions(library) }
                     val initialBatch = allSubs.take(16)
                     allSubs.drop(16).forEach { subscriptionPendingUrls.addLast(it.url) }
+                    val upgradedSubs = mutableMapOf<String, Subscription>()
+                    val now = System.currentTimeMillis()
+                    val cutoffMs = now - library.prefs.hours * HOUR
                     val results = supervisorScope {
                         initialBatch.map { sub -> async {
                             val source = Route(RouteKind.CHANNEL, sub.url)
@@ -1058,6 +1197,16 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                             val result = cancellableResult { channelPermits.withPermit { repository.first(source) } }
                             ensureActive()
                             result.getOrNull()?.let { page ->
+                                val resolvedUrl = page.state.channelUrl.takeIf { channelId(it) != null }
+                                if (resolvedUrl != null && (resolvedUrl != sub.url || (sub.avatar.isBlank() && page.state.avatar.isNotBlank()))) {
+                                    synchronized(upgradedSubs) {
+                                        upgradedSubs[sub.url] = sub.copy(
+                                            url = resolvedUrl,
+                                            name = page.state.title.ifBlank { sub.name },
+                                            avatar = page.state.avatar.ifBlank { sub.avatar },
+                                        )
+                                    }
+                                }
                                 synchronized(loaded) { loaded.addAll(page.state.items.filterNot { it.short }) }
                                 if (generations[target.key] == generation) {
                                     val snap = synchronized(loaded) { loaded.toList() }
@@ -1069,18 +1218,36 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     ensureActive()
                     if (generations[target.key] != generation) return@launch
+                    if (upgradedSubs.isNotEmpty()) {
+                        val updatedList = library.subscriptions.map { upgradedSubs[it.url] ?: it }
+                            .distinctBy { channelId(it.url) ?: canonicalChannelUrl(it.url) }
+                        if (updatedList != library.subscriptions) change(library.copy(subscriptions = updatedList))
+                    }
                     subscriptionCursors.clear()
-                    results.forEach { (url, result) -> result.getOrNull()?.cursor?.takeIf { Page.isValid(it.page) }?.let { subscriptionCursors[url] = it } }
+                    results.forEach { (url, result) ->
+                        val page = result.getOrNull() ?: return@forEach
+                        val cursor = page.cursor?.takeIf { Page.isValid(it.page) } ?: return@forEach
+                        val oldestOnPage = page.state.items.filter { !it.short && it.uploadedAt > 0L }.minOfOrNull { it.uploadedAt }
+                        if (oldestOnPage == null || oldestOnPage >= cutoffMs) {
+                            subscriptionCursors[upgradedSubs[url]?.url ?: url] = cursor
+                        }
+                    }
                     val successes = results.mapNotNull { it.second.getOrNull() }
                     val failures = results.count { it.second.isFailure }
                     val items = successes.flatMap { it.state.items }.filterNot { it.short }.distinctBy { canonicalVideoUrl(it.url) }.sortedByDescending { it.uploadedAt }
+                    val publishedSubs = publish(target, items + if (failures > 0) existing?.items.orEmpty() else emptyList())
+                    val hardError = if (failures > 0 && successes.isEmpty()) "Couldn’t refresh your subscriptions. Tap Retry." else null
+                    if (failures > 0 && successes.isNotEmpty() && userRefresh) {
+                        notice = "Couldn’t refresh $failures channel(s)"
+                    }
                     feeds[target.key] = FeedState(
-                        items = publish(target, items + if (failures > 0) existing?.items.orEmpty() else emptyList()),
+                        items = publishedSubs,
                         hasMore = subscriptionCursors.isNotEmpty() || subscriptionPendingUrls.isNotEmpty(),
-                        error = if (failures > 0) "Couldn’t refresh $failures channel(s). Tap Retry to refresh your subscriptions." else null,
+                        error = hardError,
                     )
+                    persistFeedPreview(target, publishedSubs)
                 } else {
-                    val profile = library.profile()
+                    val profile = withContext(Dispatchers.Default) { library.profile() }
                     val preferredChannels = if (target.kind != RouteKind.SHORTS) emptyList() else (withContext(Dispatchers.Default) { RecommendationEngine.seeds(profile, true) }.map { it.authorUrl } +
                         profile.subscriptions.map { it.url } + feeds[Route(RouteKind.HOME).key]?.items.orEmpty().map { it.authorUrl })
                         .filter { it.isNotBlank() }.distinct().take(3)
@@ -1089,19 +1256,32 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
 
                     val isMainHome = target == Route(RouteKind.HOME)
                     val isMusic = target.destination == DestinationId.MUSIC
+                    val isLive = target.isLiveDiscovery()
                     val custom = if (target.destination == DestinationId.CUSTOM_FEED) library.tabs.find { it.route() == target } else null
-                    if (isMusic && (feeds[target.key]?.items.isNullOrEmpty()) && !library.prefs.privateMode) {
-                        val cachedMusic = withContext(Dispatchers.IO) {
-                            store.feedPreview(DestinationId.MUSIC, library.previewKey(DestinationId.MUSIC), maxAgeMs = 30L * 24 * HOUR)
+                    val slot = discoverySlot(target)
+                    if (!isMainHome && !isLive && (feeds[target.key]?.items.isNullOrEmpty()) && !library.prefs.privateMode &&
+                        target.destination in setOf(DestinationId.MUSIC, DestinationId.PODCASTS, DestinationId.CUSTOM_FEED)) {
+                        val subKey = if (custom != null) target.value else ""
+                        val maxAge = if (isMusic) 30L * 24 * HOUR else 7L * 24 * HOUR
+                        val cachedPreview = withContext(Dispatchers.IO) {
+                            store.feedPreview(target.destination, library.previewKey(target.destination), maxAgeMs = maxAge, subKey = subKey)
                         }
-                        val validCached = publish(target, cachedMusic)
+                        val validCached = publish(target, cachedPreview)
                         if (validCached.isNotEmpty() && generations[target.key] == generation) {
                             feeds[target.key] = FeedState(items = validCached, loading = true)
                         }
                     }
                     val result = when {
                         isMainHome -> {
-                            val remote = fetchHomePersonalCandidates(profile, 0)
+                            val hadItems = !feeds[target.key]?.items.isNullOrEmpty()
+                            val remote = fetchHomePersonalCandidates(profile, 0, onEarlyBatch = if (!hadItems) { early ->
+                                val earlyRanked = rank(target, early, allowAi = false)
+                                withContext(Dispatchers.Main.immediate) {
+                                    if (generations[target.key] == generation && feeds[target.key]?.items.isNullOrEmpty() && earlyRanked.isNotEmpty()) {
+                                        feeds[target.key] = FeedState(items = earlyRanked, loading = true, hasMore = true)
+                                    }
+                                }
+                            } else null)
                             val local = if (profile.prefs.enabled) profile.liked.take(15) + profile.saved.take(15) + relatedCandidates.take(15).filter { !privatePlayback } else emptyList()
                             FeedResult(FeedState(items = mergeVideos(remote, local)), null)
                         }
@@ -1109,8 +1289,9 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                             musicDiscoveryPage = 0
                             FeedResult(FeedState(items = fetchMusicCandidates(library, profile, 0)), null)
                         }
-                        custom != null -> customItems(custom, null, refresh)
-                        target.isPodcastsDestination() -> topicItems(target, null, null, refresh)
+                        isLive -> liveItems(profile, null, refresh, slot)
+                        custom != null -> customItems(custom, profile, null, refresh, slot)
+                        target.isPodcastsDestination() -> topicItems(target, null, profile, null, refresh, slot)
                         target.kind == RouteKind.SHORTS -> repository.first(request) { batch ->
                             withContext(Dispatchers.Main.immediate) {
                                 if (generations[target.key] == generation) {
@@ -1121,11 +1302,27 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         else -> repository.first(request)
                     }
+                    if (target.kind == RouteKind.CHANNEL && result.state.channelUrl.isNotBlank() && channelId(result.state.channelUrl) != null) {
+                        val reqCanon = canonicalChannelUrl(target.value)
+                        val matchIdx = library.subscriptions.indexOfFirst {
+                            canonicalChannelUrl(it.url) == reqCanon && it.url != result.state.channelUrl
+                        }
+                        if (matchIdx >= 0) {
+                            val updated = library.subscriptions.toMutableList()
+                            val oldSub = updated[matchIdx]
+                            updated[matchIdx] = oldSub.copy(
+                                url = result.state.channelUrl,
+                                name = result.state.title.ifBlank { oldSub.name },
+                                avatar = result.state.avatar.ifBlank { oldSub.avatar },
+                            )
+                            change(library.copy(subscriptions = updated.distinctBy { channelId(it.url) ?: canonicalChannelUrl(it.url) }))
+                        }
+                    }
                     var pool = result.state.items
                     var cursor = result.cursor
                     var hasMore = result.state.hasMore
                     if (target.suggested) {
-                        if (!isMusic && FeedPolicy(library, target).filter(pool).size < 4) {
+                        if (!isMusic && !isLive && FeedPolicy(library, target).filter(pool).size < 4) {
                             pool = enrichUnknownDates(pool, limit = if (custom != null || target.isPodcastsDestination()) 6 else 3,
                                 allowWhilePlaying = custom != null || target.isPodcastsDestination())
                         }
@@ -1143,8 +1340,9 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                                     FeedResult(FeedState(items = extra), null)
                                 }
                                 !hasMore || cursor == null -> break
-                                custom != null -> customItems(custom, cursor)
-                                target.isPodcastsDestination() -> topicItems(target, null, cursor)
+                                isLive -> liveItems(profile, cursor, slot = slot)
+                                custom != null -> customItems(custom, profile, cursor, slot = slot)
+                                target.isPodcastsDestination() -> topicItems(target, null, profile, cursor, slot = slot)
                                 else -> repository.more(cursor)
                             }
                             pool = mergeVideos(pool, next.state.items)
@@ -1155,9 +1353,9 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                     val currentBeforeRanking = feeds[target.key]?.items.orEmpty()
                     val cachedIds = if (isMainHome && !userRefresh) currentBeforeRanking.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) } else emptySet()
                     val newPool = if (cachedIds.isEmpty()) pool else pool.filter { canonicalVideoUrl(it.url) !in cachedIds }
-                    // Show the lightweight first pass immediately; expensive model work
-                    // can refine just the new candidates after the feed is visible.
-                    val sorted=rank(target,newPool, allowAi = !isMainHome && target.kind != RouteKind.SHORTS)
+                    // Always paint fast Lite-ranked results first across all suggested feeds;
+                    // local AI models refine asynchronously right after without blocking first paint.
+                    val sorted = rank(target, newPool, allowAi = !target.suggested)
                     ensureActive()
                     if(generations[target.key]!=generation) return@launch
                     val current=feeds[target.key]?.items.orEmpty()
@@ -1179,15 +1377,8 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                         else -> hasMore
                     })
                     cursors[target.key]=cursor.takeIf { hasMore }
-                    if(isMainHome && library.prefs.learning && items.isNotEmpty()) {
-                        val key=library.previewKey(DestinationId.HOME)
-                        withContext(Dispatchers.IO){store.feedPreview(DestinationId.HOME,key,items)}
-                    }
-                    if (isMainHome && sorted.isNotEmpty()) refineNewHomeCandidates(generation, sorted)
-                    if(isMusic && !library.prefs.privateMode && items.isNotEmpty()) {
-                        val key=library.previewKey(DestinationId.MUSIC)
-                        withContext(Dispatchers.IO){store.feedPreview(DestinationId.MUSIC,key,items)}
-                    }
+                    persistFeedPreview(target, items)
+                    if (target.suggested && sorted.isNotEmpty()) refineSuggestedCandidates(target, generation, sorted)
                 }
                 refine(target)
             } catch (e: CancellationException) { throw e }
@@ -1221,7 +1412,8 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         if (target.kind == RouteKind.SUBSCRIPTIONS) { moreSubscriptions(target, state); return }
         val isMainHome = target == Route(RouteKind.HOME)
         val isMusic = target.destination == DestinationId.MUSIC
-        val isTopic = target.destination == DestinationId.CUSTOM_FEED || target.isPodcastsDestination()
+        val isLive = target.isLiveDiscovery()
+        val isTopic = target.destination == DestinationId.CUSTOM_FEED || target.isPodcastsDestination() || isLive
         val cursor = cursors[target.key]
         val nextShortSources = if (target.kind == RouteKind.SHORTS && cursor == null) availableShortSources() else emptyList()
         if (cursor == null && !isMainHome && !isMusic && nextShortSources.isEmpty()) {
@@ -1231,7 +1423,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         feeds[target.key] = state.copy(loading = true)
         jobs[target.key] = viewModelScope.launch {
             try {
-                val profile = if (isMainHome || isMusic) library.profile() else null
+                val profile = withContext(Dispatchers.Default) { library.profile() }
                 val currentItems = feeds[target.key]?.items ?: state.items
                 val existingIds = currentItems.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
                 var result: FeedResult? = null
@@ -1239,15 +1431,17 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                 var candidates = emptyList<Video>()
                 var attempts = 0
                 var nextCursor = cursor
+                val slot = discoverySlot(target)
                 do {
                     var incomingRaw = when {
-                        isMainHome && profile != null -> fetchHomePersonalCandidates(profile, ++homeDiscoveryPage)
-                        isMusic && profile != null -> fetchMusicCandidates(library, profile, ++musicDiscoveryPage)
+                        isMainHome -> fetchHomePersonalCandidates(profile, ++homeDiscoveryPage)
+                        isMusic -> fetchMusicCandidates(library, profile, ++musicDiscoveryPage)
                         nextCursor != null -> {
                             val pageCursor = nextCursor!!
                             result = when {
-                                target.isPodcastsDestination() -> topicItems(target, null, pageCursor)
-                                else -> library.tabs.find { it.route() == target }?.let { customItems(it, pageCursor) } ?: repository.more(pageCursor)
+                                isLive -> liveItems(profile, pageCursor, slot = slot)
+                                target.isPodcastsDestination() -> topicItems(target, null, profile, pageCursor, slot = slot)
+                                else -> library.tabs.find { it.route() == target }?.let { customItems(it, profile, pageCursor, slot = slot) } ?: repository.more(pageCursor)
                             }
                             nextCursor = result!!.cursor.takeIf { result!!.state.hasMore }
                             result!!.state.items
@@ -1259,12 +1453,12 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                     ensureActive()
-                    if (isTopic && incomingRaw.isNotEmpty()) {
+                    if (isTopic && !isLive && incomingRaw.isNotEmpty()) {
                         incomingRaw = enrichUnknownDates(incomingRaw, limit = 6, allowWhilePlaying = true)
                     }
                     if (target.kind == RouteKind.SEARCH) originals[target.key] = mergeVideos(originals[target.key].orEmpty(), incomingRaw)
                     strictlyNew = (incomingRaw + deferred[target.key].orEmpty()).filter { canonicalVideoUrl(it.url) !in existingIds }
-                    candidates = rank(target, strictlyNew, priorTail = currentItems.takeLast(4), allowAi = !(isMainHome || isMusic))
+                    candidates = rank(target, strictlyNew, priorTail = currentItems.takeLast(4), allowAi = false)
                     attempts++
                 } while ((isMainHome || isMusic || isTopic && nextCursor != null) && candidates.isEmpty() && attempts < 3)
                 // Keep the existing viewport stable as new pages are appended.
@@ -1282,11 +1476,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                 feeds[target.key] = state.copy(items = merged, loading = false, hasMore = nextHasMore,
                     error = if (noNewResults) "No new matches right now. Tap Retry to search more sources." else null)
                 if (result != null) cursors[target.key] = result!!.cursor.takeIf { result!!.state.hasMore }
-                if ((isMainHome || isMusic) && merged.isNotEmpty() && !library.prefs.privateMode) {
-                    val destination = if (isMusic) DestinationId.MUSIC else DestinationId.HOME
-                    val previewKey = library.previewKey(destination)
-                    withContext(Dispatchers.IO) { store.feedPreview(destination, previewKey, merged) }
-                }
+                persistFeedPreview(target, merged)
 
                 if (playlistRoute?.key == target.key) {
                     val oldSize = playlistQueue.size
@@ -1325,17 +1515,25 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
             if (generations[target.key] != generation) return@launch
             val combined = pendingResults + moreResults
             val newItems = combined.flatMap { it.second.getOrNull()?.state?.items.orEmpty() }.filterNot { it.short }
+            val cutoffMs = System.currentTimeMillis() - library.prefs.hours * HOUR
             combined.forEach { (url, result) ->
-                result.getOrNull()?.let {
-                    if (Page.isValid(it.cursor?.page)) subscriptionCursors[url] = it.cursor!! else subscriptionCursors.remove(url)
+                result.getOrNull()?.let { page ->
+                    val oldest = page.state.items.filter { !it.short && it.uploadedAt > 0L }.minOfOrNull { it.uploadedAt }
+                    if (Page.isValid(page.cursor?.page) && (oldest == null || oldest >= cutoffMs)) {
+                        subscriptionCursors[url] = page.cursor!!
+                    } else {
+                        subscriptionCursors.remove(url)
+                    }
                 }
             }
+            val publishedSubs = publish(target, state.items + newItems)
             feeds[target.key] = state.copy(
-                items = publish(target, state.items + newItems),
+                items = publishedSubs,
                 loading = false,
                 hasMore = subscriptionCursors.isNotEmpty() || subscriptionPendingUrls.isNotEmpty(),
-                error = if (combined.any { it.second.isFailure }) "Some channels couldn’t load more videos. Please retry." else null,
+                error = if (combined.isNotEmpty() && combined.all { it.second.isFailure }) "Couldn’t load more videos. Please retry." else null,
             )
+            persistFeedPreview(target, publishedSubs)
         }
     }
     fun retryFeed() {
@@ -1350,13 +1548,32 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
             feeds[route.key] = state.copy(error = null); more()
         } else load(route, true, userRefresh = true)
     }
-    fun open(item: Video) = when (item.kind) {
+    fun open(item: Video, contextShorts: List<Video> = emptyList()) = when (item.kind) {
         ItemKind.VIDEO -> if (item.short) {
             val shorts = Route(RouteKind.SHORTS)
             val normalized = item.copy(url = canonicalVideoUrl(item.url))
-            navigate(shorts, true)
-            val state = feeds[shorts.key] ?: FeedState(loading = true)
-            feeds[shorts.key] = state.copy(items = mergeVideos(listOf(normalized), state.items))
+            val seeded = if (contextShorts.isNotEmpty()) {
+                val normalizedContext = contextShorts.filter { it.kind == ItemKind.VIDEO && it.short }
+                    .map { it.copy(url = canonicalVideoUrl(it.url)) }
+                if (normalizedContext.any { it.url == normalized.url }) normalizedContext
+                else mergeVideos(listOf(normalized), normalizedContext)
+            } else {
+                listOf(normalized)
+            }
+            val state = feeds[shorts.key] ?: FeedState(loading = false)
+            val freshItems = when {
+                contextShorts.isNotEmpty() -> seeded
+                route.kind != RouteKind.SHORTS -> seeded
+                else -> mergeVideos(seeded, state.items)
+            }
+            feeds[shorts.key] = state.copy(
+                items = freshItems,
+                loading = false,
+                error = null,
+                hasMore = state.hasMore || availableShortSources().isNotEmpty(),
+            )
+            targets[shorts.key] = shorts
+            navigate(shorts, root = false)
             openVideo(normalized, false)
         } else openVideo(item)
         ItemKind.CHANNEL -> navigate(Route(RouteKind.CHANNEL, item.url, item.title))
@@ -1403,7 +1620,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
             val state = feeds[key] ?: FeedState(loading = true)
             if (state.items.none { it.url == item.url }) feeds[key] = state.copy(items = mergeVideos(listOf(item), state.items))
         }
-        val remainMini = !expanded && miniPlayerVisible
+        val remainMini = !expanded && !item.short && miniPlayerVisible
         watchExpanded = expanded
         miniPlayerVisible = remainMini
         holdingLastFrame = retainFrame
@@ -1434,10 +1651,10 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                 if (actual.short && expanded) {
                     watchExpanded = false
                     val shorts = Route(RouteKind.SHORTS)
-                    routes.clear(); routes.add(shorts)
+                    if (routes.lastOrNull()?.key != shorts.key) routes.add(shorts)
+                    targets[shorts.key] = shorts
                     val state = feeds[shorts.key] ?: FeedState()
-                    feeds[shorts.key] = state.copy(items = mergeVideos(listOf(actual), state.items))
-                    load(shorts, true)
+                    feeds[shorts.key] = state.copy(items = mergeVideos(listOf(actual), state.items), loading = false, error = null)
                 }
 
                 val resume = (if (actual.short || privatePlayback || library.prefs.privateMode) 0 else store.position(actual.url)).takeIf { it < (info.duration * 1000 - 5000) } ?: 0
@@ -1476,7 +1693,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun playPlaylist(videos: List<Video>, start: Int = 0) {
         val chosen = videos.getOrNull(start)?.takeIf { it.kind == ItemKind.VIDEO } ?: return
-        if (chosen.short) { open(chosen); return }
+        if (chosen.short) { open(chosen, videos.filter { it.kind == ItemKind.VIDEO && it.short }); return }
         playlistQueue = videos.filter { it.kind == ItemKind.VIDEO && !it.short }.distinctBy { canonicalVideoUrl(it.url) }
         playlistPosition = playlistQueue.indexOfFirst { canonicalVideoUrl(it.url) == canonicalVideoUrl(chosen.url) }
         playlistRoute = route.takeIf { it.kind == RouteKind.PLAYLIST || it.kind == RouteKind.LOCAL_PLAYLIST }
@@ -1542,16 +1759,15 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
                     upNextCursor = result.cursor
                     exhausted = !result.state.hasMore || result.cursor == null
                     val existing = upNext.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
-                    val candidates = rank(Route.upNext(), result.state.items, current)
+                    val candidates = rank(Route.upNext(), result.state.items, current, priorTail = upNext.takeLast(4), allowAi = false)
                         .filter { canonicalVideoUrl(it.url) !in existing }
                     if (candidates.isNotEmpty()) {
                         additionalUpNext = mergeVideos(additionalUpNext, candidates)
-                        upNext = publish(Route.upNext(),mergeVideos(upNext, candidates))
+                        upNext = publish(Route.upNext(), mergeVideos(upNext, candidates))
                         added = true
                     }
                 }
                 upNextExhausted = exhausted || (!added && attempts > 3)
-                if (added) updateNext()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (selected?.url == videoUrl) upNextError = friendlyError(e) }
             finally { if (selected?.url == videoUrl) upNextLoading = false }
@@ -1582,7 +1798,7 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
         val now = android.os.SystemClock.elapsedRealtime()
         val player = PlaybackService.player.value
         selected?.let { video ->
-            if (!privatePlayback && !library.prefs.privateMode && player?.currentMediaItem?.mediaId == video.url) {
+            if (!privatePlayback && !library.prefs.privateMode && player != null && canonicalVideoUrl(player.currentMediaItem?.mediaId.orEmpty()) == canonicalVideoUrl(video.url)) {
                 val pos = player.currentPosition.coerceAtLeast(0L)
                 store.position(video.url, pos)
                 val id = canonicalVideoUrl(video.url)
@@ -1892,7 +2108,8 @@ class RivuViewModel(application: Application) : AndroidViewModel(application) {
             val filename = video.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").take(100).ifBlank { "Rivu video" } + "-${System.currentTimeMillis()}.${option.extension}"
             val request = DownloadManager.Request(option.url.toUri()).setTitle(video.title)
                 .setDescription("Rivu · ${option.label}").setMimeType(option.mime)
-                .addRequestHeader("User-Agent", "Mozilla/5.0").addRequestHeader("Referer", "https://www.youtube.com/")
+                .addRequestHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+                .addRequestHeader("Referer", "https://www.youtube.com/")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             if (android.os.Build.VERSION.SDK_INT >= 29) request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Rivu/$filename")
             else request.setDestinationInExternalFilesDir(getApplication(), Environment.DIRECTORY_DOWNLOADS, filename)

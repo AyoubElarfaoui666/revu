@@ -104,4 +104,18 @@ class PlaybackSourcesTest {
         info.videoOnlyStreams = emptyList()
         assertTrue(PlaybackSources(info).audioChoices.isEmpty())
     }
+
+    @Test fun alternateAudioCodecFallbackIsIncludedForAdaptivePlayback() {
+        val aac = AudioStream.Builder().setId("aac").setContent("https://example.org/audio.m4a", true)
+            .setMediaFormat(MediaFormat.M4A).setAverageBitrate(128).setAudioTrackId("orig").build()
+        val opus = AudioStream.Builder().setId("opus").setContent("https://example.org/audio.webm", true)
+            .setMediaFormat(MediaFormat.WEBMA).setAverageBitrate(160).setAudioTrackId("orig").build()
+        val info = details().apply {
+            videoOnlyStreams = listOf(video("720p", true), video("480p", true))
+            audioStreams = listOf(aac, opus)
+        }
+        val candidates = PlaybackSources(info).candidates("Auto")
+        assertTrue("Primary candidate uses M4A audio", candidates.first().audio?.url == "https://example.org/audio.m4a")
+        assertTrue("Fallback list includes alternate WebM/Opus audio", candidates.any { it.audio?.url == "https://example.org/audio.webm" })
+    }
 }

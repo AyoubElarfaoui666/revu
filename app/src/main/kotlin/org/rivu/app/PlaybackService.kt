@@ -45,6 +45,7 @@ class PlaybackService : MediaSessionService() {
     private var liveEdgeRecoveries = 0
     private var lastLiveRecoveryAt = 0L
     private var fallbackUsed = false
+    private var activeAudioLanguageOverride: String? = null
     private lateinit var exo: ExoPlayer
     private lateinit var preloadManager: DefaultPreloadManager
     private data class WarmSource(val item: MediaItem, val created: Long)
@@ -109,8 +110,9 @@ class PlaybackService : MediaSessionService() {
                     }
                 }
                 override fun onRenderedFirstFrame() {
-                    if (firstFrame.value?.url != currentMediaItem?.mediaId) {
-                        val timing = PlaybackTiming(currentMediaItem?.mediaId.orEmpty(), if (requestedAt > 0) SystemClock.elapsedRealtime() - requestedAt else 0, usedPrepared)
+                    val mediaId = canonicalVideoUrl(currentMediaItem?.mediaId.orEmpty())
+                    if (mediaId.isNotEmpty() && firstFrame.value?.url != mediaId) {
+                        val timing = PlaybackTiming(mediaId, if (requestedAt > 0) SystemClock.elapsedRealtime() - requestedAt else 0, usedPrepared)
                         firstFrame.value = timing
                         android.util.Log.i("RivuPlayback", "First frame: ${timing.millis}ms; prepared=${timing.prepared}")
                     }
@@ -126,9 +128,7 @@ class PlaybackService : MediaSessionService() {
                         ?.lowercase()
                         ?.substringBefore('-')
                         .orEmpty()
-                    val chosenLanguage = activeRequest?.takeIf { tracks.isTypeSelected(C.TRACK_TYPE_AUDIO) }?.let { request ->
-                        request.audioTrackId?.let { id -> PlaybackSources(request.info).audioChoices.firstOrNull { it.id == id }?.language }
-                    }?.lowercase(java.util.Locale.ROOT)?.substringBefore('-')
+                    val chosenLanguage = activeAudioLanguageOverride?.takeIf { tracks.isTypeSelected(C.TRACK_TYPE_AUDIO) }
                     activeAudioLanguage.value = chosenLanguage ?: selectedLang
                 }
                 override fun onPlayerError(error: PlaybackException) {
@@ -139,8 +139,10 @@ class PlaybackService : MediaSessionService() {
                     val httpStatus = generateSequence<Throwable>(error) { it.cause }
                         .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
                     android.util.Log.w("RivuPlayback", "stage=media code=${error.errorCode} http=${httpStatus ?: 0}")
-                    val recoverable = httpStatus !in setOf(401, 429) && error.errorCode in 2000..4999 &&
+                    val recoverable = httpStatus !in setOf(401, 429) && error.errorCode in 2000..5999 &&
                         error.errorCode != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                    val canonicalId = canonicalVideoUrl(request.info.url)
+                    val hadRenderedFrame = firstFrame.value?.url == canonicalId
                     mainHandler.post {
                         if (activeRequest !== request) return@post
                         if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && liveEdgeRecoveries < 3) {
@@ -149,16 +151,19 @@ class PlaybackService : MediaSessionService() {
                             exo.seekToDefaultPosition()
                             exo.prepare()
                             exo.playWhenReady = resume
-                        } else if (httpStatus in setOf(403, 410) && !request.refreshed && refreshHandler != null) {
-                            // Likely expired signed URL: invalidate and re-extract once, preserving play intent and position.
+                        } else if (httpStatus in setOf(403, 410) && hadRenderedFrame && position >= 30_000L && !request.refreshed && refreshHandler != null) {
+                            // Mid-playback URL expiry: re-extract fresh URLs once while preserving current quality & position.
                             starting.value = true
-                            refreshHandler?.invoke(request.copy(position = position, playWhenReady = resume, refreshed = true, fallbackUsed = fallbackUsed))
-                        } else if (recoverable && !fallbackUsed && remaining.hasNext()) {
-                            // Try one compatible fallback delivery path or lower quality (including when a specific
-                            // manifest/adaptive stream stays 403/410 after refresh while another delivery path works).
+                            refreshHandler?.invoke(request.copy(position = position, playWhenReady = resume, refreshed = true, fallbackUsed = false))
+                        } else if (recoverable && remaining.hasNext()) {
+                            // Step cleanly through all distinct delivery paths / codecs / lower resolutions / alternate audio.
                             fallbackUsed = true
                             usedPrepared = false
                             startNext(request, position, resume)
+                        } else if (httpStatus in setOf(403, 410) && !request.refreshed && refreshHandler != null) {
+                            // All initial candidates failed with 403/410: re-extract fresh streams once.
+                            starting.value = true
+                            refreshHandler?.invoke(request.copy(position = position, playWhenReady = resume, refreshed = true, fallbackUsed = false))
                         } else {
                             starting.value = false
                             playbackError.value = when (httpStatus) {
@@ -169,7 +174,10 @@ class PlaybackService : MediaSessionService() {
                         }
                     }
                 }
-                override fun onPlaybackStateChanged(playbackState: Int) { if(playbackState==Player.STATE_READY) starting.value=false; ended.value = playbackState == Player.STATE_ENDED }
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED) starting.value = false
+                    ended.value = playbackState == Player.STATE_ENDED
+                }
             })
         }
         val activity = android.app.PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
@@ -193,10 +201,15 @@ class PlaybackService : MediaSessionService() {
                 activeRequest = request
                 liveEdgeRecoveries = 0
                 lastLiveRecoveryAt = 0L
-                fallbackUsed=request.fallbackUsed
-                val choices=PlaybackSources(request.info).candidates(request.quality, request.audioTrackId)
-                remaining = (if(fallbackUsed) choices.takeLast(1) else choices).iterator()
-                val warm = warmSources[request.info.url]?.takeIf {
+                fallbackUsed = request.fallbackUsed
+                val sources = PlaybackSources(request.info)
+                activeAudioLanguageOverride = request.audioTrackId?.let { id ->
+                    sources.audioChoices.firstOrNull { it.id == id }?.language?.lowercase(java.util.Locale.ROOT)?.substringBefore('-')
+                }
+                val choices = sources.candidates(request.quality, request.audioTrackId)
+                remaining = choices.iterator()
+                val canonicalId = canonicalVideoUrl(request.info.url)
+                val warm = warmSources[canonicalId]?.takeIf {
                     !request.refreshed && request.quality == "Auto" && request.audioTrackId == null && SystemClock.elapsedRealtime() - it.created < 120_000
                 }
                 val prepared = warm?.let { preloadManager.getMediaSource(it.item) }
@@ -227,33 +240,36 @@ class PlaybackService : MediaSessionService() {
         playbackError.value = "No playable stream is available for this video. Tap Retry to refresh it."
     }
     private fun warmNext(info: StreamInfo) {
-        if (info.url == nowPlaying.value?.url || warmSources.containsKey(info.url)) return
+        val canonicalId = canonicalVideoUrl(info.url)
+        val current = nowPlaying.value?.url?.let(::canonicalVideoUrl)
+        if (canonicalId == current || warmSources.containsKey(canonicalId)) return
         // One next item, only on unmetered connections, after foreground playback is ready.
         if (getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered) return
-        val current = nowPlaying.value?.url
         warmSources.keys.filter { it != current }.toList().forEach(::removeWarm)
         runCatching {
             val plan = PlaybackSources(info).candidates("Auto").firstOrNull() ?: return
             val candidate = source(info, plan)
             preloadManager.add(candidate, 1)
-            warmSources[info.url] = WarmSource(candidate.mediaItem, SystemClock.elapsedRealtime())
+            warmSources[canonicalId] = WarmSource(candidate.mediaItem, SystemClock.elapsedRealtime())
             preloadManager.setCurrentPlayingIndex(0)
             preloadManager.invalidate()
-        }.onFailure { removeWarm(info.url) }
+        }.onFailure { removeWarm(canonicalId) }
     }
     private fun removeWarm(url: String) {
-        warmSources.remove(url)?.let { preloadManager.remove(it.item) }
-        if (preloadReady.value == url) preloadReady.value = null
+        val canonicalId = canonicalVideoUrl(url)
+        warmSources.remove(canonicalId)?.let { preloadManager.remove(it.item) }
+        if (preloadReady.value == canonicalId) preloadReady.value = null
     }
     private fun source(info: StreamInfo, candidate: PlaybackSource): MediaSource {
         val factory = mediaSources
+        val canonicalId = canonicalVideoUrl(info.url)
         val subtitles = info.subtitles.filter { it.isUrl }.map {
             MediaItem.SubtitleConfiguration.Builder(it.content.toUri())
                 .setMimeType(it.format?.mimeType ?: MimeTypes.TEXT_VTT).setLanguage(it.languageTag).setLabel(it.displayLanguageName).build()
         }
         val meta = MediaMetadata.Builder().setTitle(info.name).setArtist(info.uploaderName)
             .setArtworkUri(ExtractorRepository.image(info.thumbnails).takeIf { it.isNotBlank() }?.toUri()).build()
-        fun item(url: String, mime: String? = null) = MediaItem.Builder().setUri(url).setMediaId(info.url).setMimeType(mime)
+        fun item(url: String, mime: String? = null) = MediaItem.Builder().setUri(url).setMediaId(canonicalId).setMimeType(mime)
             .setMediaMetadata(meta).setSubtitleConfigurations(subtitles).build()
         val primary = factory.createMediaSource(item(candidate.primary.url, candidate.primary.mime))
         val audio = candidate.audio ?: return primary

@@ -344,6 +344,23 @@ internal class SemanticEngine(
                     tracks.take(5).map { "${it.title} ${it.author}".trim() } +
                     data.prefs.boosts.filterKeys { it.startsWith("music:") }.values.toList().takeLast(2)
             }
+            route.destination == DestinationId.CUSTOM_FEED -> {
+                val feed = data.tabs.find { it.route() == route }
+                val primary = listOfNotNull(
+                    feed?.topic?.takeIf { it.isNotBlank() }?.let(DiscoveryTopics::expand),
+                    feed?.description?.takeIf { it.isNotBlank() },
+                )
+                primary + data.prefs.topics.take(2) + RecommendationEngine.seeds(data, false).take(2).map { it.title }
+            }
+            route.destination == DestinationId.PODCASTS -> {
+                val topicPodcasts = data.prefs.topics.take(3).map { "${DiscoveryTopics.expand(it)} podcast" }
+                topicPodcasts + RecommendationEngine.seeds(data, false).take(3).map { it.title } + listOf("podcast full episode")
+            }
+            route.destination == DestinationId.LIVE -> {
+                data.prefs.topics.take(3) +
+                    data.subscriptions.take(3).map { it.name } +
+                    RecommendationEngine.seeds(data, false).take(2).map { it.title }
+            }
             else -> {
                 data.prefs.topics.take(3) +
                     data.prefs.boosts.filterKeys { it.startsWith("${route.destination == DestinationId.SHORTS}:") }.values.toList().takeLast(2) +

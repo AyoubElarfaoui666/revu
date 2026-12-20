@@ -493,7 +493,8 @@ internal class ModelFiles(private val app: Context, private val scope: Coroutine
 
     private fun wifi(): Boolean {
         val cm = app.getSystemService(ConnectivityManager::class.java)
-        return cm.validatedWifi(cm.activeNetwork)
+        val (vpnActive, vpnWifiConfirmed, directWifi) = cm.probeNetworkState(cm.activeNetwork)
+        return if (vpnActive) vpnWifiConfirmed else directWifi
     }
 
     /** Reference-aware removal of a single mode's assets. */
@@ -644,8 +645,9 @@ internal class ModelFiles(private val app: Context, private val scope: Coroutine
         val bound = if (wifiOnly) {
             val cm = app.getSystemService(ConnectivityManager::class.java)
             val network = checkNotNull(cm.activeNetwork)
-            check(cm.validatedWifi(network))
-            http.newBuilder().socketFactory(network.socketFactory).dns(object : okhttp3.Dns {
+            val (vpnActive, vpnWifiConfirmed, directWifi) = cm.probeNetworkState(network)
+            check(if (vpnActive) vpnWifiConfirmed else directWifi) { "Paused · Wi-Fi required" }
+            if (vpnActive) http else http.newBuilder().socketFactory(network.socketFactory).dns(object : okhttp3.Dns {
                 override fun lookup(hostname: String) = network.getAllByName(hostname).toList()
             }).build()
         } else http

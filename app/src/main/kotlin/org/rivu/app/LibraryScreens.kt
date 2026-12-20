@@ -78,7 +78,9 @@ import kotlinx.coroutines.withContext
             Text("Videos you watch will appear here.", Modifier.padding(horizontal = 16.dp, vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(videos.take(12), key = Video::url, contentType = { "recent" }) { video ->
-                Column(Modifier.width(if (shorts) 112.dp else 164.dp).clickable { vm.open(video) }) {
+                Column(Modifier.width(if (shorts) 112.dp else 164.dp).clickable {
+                    if (shorts) vm.open(video, videos) else vm.open(video)
+                }) {
                     Box(Modifier.fillMaxWidth().aspectRatio(if (shorts) 9f / 16f else 16f / 9f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                         VideoThumbnail(video)
                         DurationBadge(video.duration, Modifier.align(Alignment.BottomEnd))

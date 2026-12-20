@@ -34,7 +34,8 @@ import kotlinx.coroutines.launch
     val route = remember { Route(RouteKind.SHORTS) }
     val state = vm.feeds[route.key] ?: FeedState(loading = true)
     val videos = remember(state.items) { state.items.filter { it.kind == ItemKind.VIDEO && it.short } }
-    val initial = videos.indexOfFirst { it.url == vm.selected?.url }.coerceAtLeast(0)
+    val selectedCanon = vm.selected?.url?.let(::canonicalVideoUrl)
+    val initial = videos.indexOfFirst { canonicalVideoUrl(it.url) == selectedCanon }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = initial, pageCount = { videos.size })
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -44,13 +45,23 @@ import kotlinx.coroutines.launch
     val liked = remember(vm.library.liked) { vm.library.liked.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) } }
     val saved = remember(vm.library.saved) { vm.library.saved.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) } }
     val subscribed = remember(vm.library.subscriptions) { vm.library.subscriptions.mapTo(hashSetOf()) { channelId(it.url) ?: canonicalChannelUrl(it.url) } }
-    val gradient = remember { Brush.verticalGradient(listOf(Color.Black.copy(alpha = .3f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .75f))) }
+    val gradient = remember { Brush.verticalGradient(listOf(Color.Black.copy(alpha = .35f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .78f))) }
     var comments by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { vm.load(route) }
+    LaunchedEffect(Unit) {
+        if (vm.feeds[route.key]?.items.isNullOrEmpty()) vm.load(route)
+    }
+    LaunchedEffect(selectedCanon, videos.size) {
+        if (selectedCanon != null && videos.isNotEmpty()) {
+            val targetIdx = videos.indexOfFirst { canonicalVideoUrl(it.url) == selectedCanon }
+            if (targetIdx >= 0 && targetIdx != pager.currentPage && !pager.isScrollInProgress) {
+                pager.scrollToPage(targetIdx)
+            }
+        }
+    }
     val activeVideo = videos.getOrNull(pager.settledPage)
     LaunchedEffect(activeVideo?.url) { activeVideo?.let { vm.openVideo(it, false) } }
     LaunchedEffect(pager.settledPage, videos.size, state.hasMore, state.loading, state.error) {
-        if (pager.settledPage >= videos.size - 4) vm.more(route)
+        if (videos.isNotEmpty() && pager.settledPage >= videos.size - 4 && state.hasMore && !state.loading && state.error == null) vm.more(route)
         vm.prefetch(videos.getOrNull(pager.settledPage + 1))
     }
     DisposableEffect(Unit) { onDispose { vm.prefetch(null) } }
@@ -60,9 +71,9 @@ import kotlinx.coroutines.launch
             if (state.loading) CircularProgressIndicator(color = Color.White)
             else Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
                 if (state.error != null) ErrorState(state.error) { vm.load(route, true) }
-                else EmptyState("No Shorts available", "Search for a short video to start watching.", Icons.Outlined.Bolt, "Search", { vm.searchOpen = true })
+                else EmptyState("No Shorts available", "Search for a short video or open a channel's Shorts tab to watch.", Icons.Outlined.Bolt, "Search", { vm.searchOpen = true })
             }
-            IconAction("Back to Home", Icons.AutoMirrored.Outlined.ArrowBack, Modifier.align(Alignment.TopStart), tint = Color.White) { vm.navigate(Route(RouteKind.HOME), true) }
+            IconAction("Back", Icons.AutoMirrored.Outlined.ArrowBack, Modifier.align(Alignment.TopStart).statusBarsPadding(), tint = Color.White) { vm.back() }
         }
     } else VerticalPager(pager, Modifier.fillMaxSize().background(Color.Black), beyondViewportPageCount = 1, key = { videos[it].url }) { index ->
         val video = videos[index]
@@ -72,22 +83,22 @@ import kotlinx.coroutines.launch
         }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxHeight().widthIn(max = 540.dp).fillMaxWidth().clickable(onClickLabel = if (playing) "Pause Short" else "Play Short", onClick = ::togglePlayback)) {
-            if (active && vm.selected?.url == video.url) PlayerSurface(vm, Modifier.fillMaxSize(), controls = false)
+            if (active && canonicalVideoUrl(vm.selected?.url.orEmpty()) == canonicalVideoUrl(video.url)) PlayerSurface(vm, Modifier.fillMaxSize(), controls = false)
             else coil.compose.AsyncImage(video.thumbnail, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
             Box(Modifier.fillMaxSize().background(gradient))
             if (active && !playing && !vm.streamLoading && vm.streamError == null && playbackError == null) Icon(Icons.Outlined.PlayArrow, null, Modifier.align(Alignment.Center).size(64.dp), tint = Color.White.copy(alpha = .85f))
-            Row(Modifier.align(Alignment.TopStart).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                IconAction("Back to Home", Icons.AutoMirrored.Outlined.ArrowBack, tint = Color.White) { vm.navigate(Route(RouteKind.HOME), true) }
+            Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding(), horizontalArrangement = Arrangement.SpaceBetween) {
+                IconAction("Back", Icons.AutoMirrored.Outlined.ArrowBack, tint = Color.White) { vm.back() }
                 Row {
                     IconAction("Search", Icons.Outlined.Search, tint = Color.White) { vm.searchOpen = true }
                     IconAction("Short options", Icons.Outlined.MoreVert, tint = Color.White) { vm.menuVideo = video }
                 }
             }
-            Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 116.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 116.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
                 val isLiked = videoId in liked
                 val isSaved = videoId in saved
-                val likeCount = vm.streamInfo?.takeIf { vm.selected?.url == video.url }?.likeCount ?: -1
+                val likeCount = vm.streamInfo?.takeIf { canonicalVideoUrl(vm.selected?.url.orEmpty()) == videoId }?.likeCount ?: -1
                 ShortAction(if (isLiked) "Unlike" else "Like", RivuIcons.Heart,
                     caption = if (likeCount >= 0) compactCount(likeCount) else if (isLiked) "Liked" else "Like",
                     selected = isLiked) { vm.toggleLike(video) }
@@ -95,7 +106,7 @@ import kotlinx.coroutines.launch
                 ShortAction(if (isSaved) "Remove from Watch later" else "Save", RivuIcons.Bookmark, caption = if (isSaved) "Saved" else "Save", selected = isSaved) { vm.toggleSave(video) }
                 ShortAction("Share", RivuIcons.Share) { shareVideo(context, video) }
             }
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 82.dp, bottom = 52.dp)) {
+            Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().fillMaxWidth().padding(start = 14.dp, end = 82.dp, bottom = 52.dp)) {
                 Row(Modifier.clickable(enabled = video.authorUrl.isNotBlank()) { vm.openChannel(video.authorUrl, video.author) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Avatar(video.avatar, video.author, size = 28.dp)
                     Text(video.author, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -111,14 +122,13 @@ import kotlinx.coroutines.launch
                 }
                 Text(video.title, Modifier.padding(top = 4.dp), color = Color.White, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (index == videos.lastIndex && state.error != null) TextButton({ vm.retryFeed() }) { Text("Retry loading more Shorts", color = Color.White) }
-                else if (index == videos.lastIndex && !state.loading && !state.hasMore) TextButton({ vm.load(route, refresh = true, userRefresh = true) }) { Text("Find more Shorts", color = Color.White) }
             }
-            Column(Modifier.align(Alignment.BottomEnd).padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (index > 0) IconAction("Previous Short", Icons.Outlined.KeyboardArrowUp, tint = Color.White) { scope.launch { pager.animateScrollToPage(index - 1) } }
                 if (index < videos.lastIndex) IconAction("Next Short", Icons.Outlined.KeyboardArrowDown, tint = Color.White) { scope.launch { pager.animateScrollToPage(index + 1) } }
                 else if (state.hasMore) IconAction("Load more Shorts", Icons.Outlined.Refresh, tint = Color.White) { vm.more(route) }
             }
-            if (active) ShortTimeline(player, video.url, Modifier.align(Alignment.BottomCenter))
+            if (active) ShortTimeline(player, video.url, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
         }
     }
@@ -136,12 +146,13 @@ import kotlinx.coroutines.launch
     var position by remember(mediaId) { mutableLongStateOf(0) }
     var duration by remember(mediaId) { mutableLongStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(player, mediaId, lifecycle) {
+    val canonicalId = remember(mediaId) { canonicalVideoUrl(mediaId) }
+    LaunchedEffect(player, canonicalId, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                if (player?.currentMediaItem?.mediaId == mediaId) {
-                    position = player.currentPosition.coerceAtLeast(0)
-                    duration = player.duration.coerceAtLeast(0)
+                if (canonicalVideoUrl(player?.currentMediaItem?.mediaId.orEmpty()) == canonicalId) {
+                    position = player?.currentPosition?.coerceAtLeast(0) ?: 0
+                    duration = player?.duration?.coerceAtLeast(0) ?: 0
                 }
                 delay(250)
             }

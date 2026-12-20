@@ -49,8 +49,9 @@ private suspend fun <T> extract(block: suspend CoroutineScope.() -> T): T = coro
 }
 
 class ExtractorDownloader : Downloader() {
-    companion object { private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS).build() }
+    companion object { private val client = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS).callTimeout(40, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true).build() }
     override fun execute(request: Request): Response {
         val builder = okhttp3.Request.Builder().url(request.url())
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
@@ -80,7 +81,8 @@ internal fun searchTermForRoute(route: Route): String {
 class ExtractorRepository(country: String) {
     private val service = ServiceList.YouTube
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val streamPermits = Semaphore(2)
+    private val streamPermits = Semaphore(3)
+    private val metadataPermits = Semaphore(2)
     private var region=country
     // Metadata pages stay valid longer than signed media stream URLs.
     private val pages = ExtractionCache<Pair<String, Route>, FeedResult>(18, 10 * 60_000, scope)
@@ -161,14 +163,74 @@ class ExtractorRepository(country: String) {
             }
             else -> {
                 val term = searchTermForRoute(route)
-                // The extractor has no dedicated Shorts search filter. Search all supported
-                // result types and separate any short-form items in the presentation layer.
-                val searchType = if (route.kind == RouteKind.SEARCH && route.filter in setOf("shorts", "live")) "all" else route.filter
-                val query = service.searchQHFactory.fromQuery(term, listOf(searchType), "")
-                val info = SearchInfo.getInfo(service, query)
                 val liveOnly = route.isLiveDiscovery() || (route.kind == RouteKind.SEARCH && route.filter == "live")
-                val items = info.relatedItems.mapNotNull(::mapItem).filter { !liveOnly || it.isLiveNow() }
-                FeedResult(FeedState(items = items, hasMore = Page.isValid(info.nextPage)), FeedCursor(info.nextPage, query, liveOnly = liveOnly))
+                val shortsSearch = route.kind == RouteKind.SEARCH && route.filter == "shorts"
+                if (shortsSearch) {
+                    val shortsQueryTerm = if (term.contains("short", ignoreCase = true)) term else "$term #shorts"
+                    val primaryQuery = service.searchQHFactory.fromQuery(shortsQueryTerm, listOf("all"), "")
+                    val channelQuery = service.searchQHFactory.fromQuery(term, listOf("channels"), "")
+                    val (primaryInfo, channelInfo) = supervisorScope {
+                        val a = async { SearchInfo.getInfo(service, primaryQuery) }
+                        val b = async { cancellableResult { SearchInfo.getInfo(service, channelQuery) }.getOrNull() }
+                        a.await() to b.await()
+                    }
+                    val directItems = primaryInfo.relatedItems.mapNotNull(::mapItem).map { item ->
+                        if (item.kind == ItemKind.VIDEO && !item.short && item.duration in 1L..61L &&
+                            (item.title.contains("#short", ignoreCase = true) || item.title.contains("shorts", ignoreCase = true))
+                        ) item.copy(short = true) else item
+                    }
+                    val directShorts = directItems.filter { it.kind == ItemKind.VIDEO && it.short }
+                    // NewPipe SearchInfo omits YouTube's Shorts shelves; pull real Shorts tabs from matching creators too.
+                    val creatorUrls = (
+                        channelInfo?.relatedItems.orEmpty().filterIsInstance<ChannelInfoItem>().map { it.url } +
+                            primaryInfo.relatedItems.mapNotNull { item ->
+                                when (item) {
+                                    is ChannelInfoItem -> item.url
+                                    is StreamInfoItem -> item.uploaderUrl
+                                    else -> null
+                                }
+                            }
+                        ).filter { it.startsWith("https://") }.distinct().take(4)
+                    val tabResults = supervisorScope {
+                        creatorUrls.map { chUrl ->
+                            async {
+                                cancellableResult {
+                                    val channel = ChannelInfo.getInfo(service, chUrl)
+                                    val tab = channel.tabs.firstOrNull { it.contentFilters.firstOrNull() == "shorts" }
+                                        ?: return@cancellableResult null
+                                    val tabInfo = ChannelTabInfo.getInfo(service, tab)
+                                    val creator = Subscription(canonicalChannelUrl(channel.url), channel.name, image(channel.avatars, 160))
+                                    Triple(tab, tabInfo, creator)
+                                }.getOrNull()
+                            }
+                        }.awaitAll().filterNotNull()
+                    }
+                    val tabShorts = tabResults.flatMap { (_, tabInfo, creator) ->
+                        tabInfo.relatedItems.mapNotNull(::mapItem)
+                            .map { it.withCreatorFallback(creator, fromShortsTab = true) }
+                            .filter { it.short }
+                    }
+                    val queryWords = Terms.words(term).toSet()
+                    val orderedTabShorts = if (queryWords.isEmpty()) tabShorts else tabShorts.sortedByDescending { v ->
+                        val w = Terms.words("${v.title} ${v.author}")
+                        w.count { it in queryWords }
+                    }
+                    val combinedShorts = mergeVideos(directShorts, orderedTabShorts)
+                    val shortsTabs = tabResults.mapNotNull { (tab, tabInfo, creator) ->
+                        tabInfo.nextPage?.takeIf(Page::isValid)?.let { ShortsCursor(tab, it, creator) }
+                    }
+                    FeedResult(
+                        FeedState(items = combinedShorts, hasMore = shortsTabs.isNotEmpty() || Page.isValid(primaryInfo.nextPage)),
+                        if (shortsTabs.isNotEmpty()) FeedCursor(null, shortsTabs = shortsTabs)
+                        else FeedCursor(primaryInfo.nextPage, primaryQuery, shortsOnly = true),
+                    )
+                } else {
+                    val searchType = if (route.kind == RouteKind.SEARCH && route.filter == "live") "all" else route.filter
+                    val query = service.searchQHFactory.fromQuery(term, listOf(searchType), "")
+                    val info = SearchInfo.getInfo(service, query)
+                    val items = info.relatedItems.mapNotNull(::mapItem).filter { !liveOnly || it.isLiveNow() }
+                    FeedResult(FeedState(items = items, hasMore = Page.isValid(info.nextPage)), FeedCursor(info.nextPage, query, liveOnly = liveOnly))
+                }
             }
         }
     }
@@ -200,7 +262,24 @@ class ExtractorRepository(country: String) {
         FeedResult(FeedState(items = items, hasMore = Page.isValid(result.nextPage)), cursor.copy(page = result.nextPage))
     }
     suspend fun suggestions(query: String): List<String> = suggestionCache.get(query) { extract { service.suggestionExtractor.suggestionList(query) } }
-    suspend fun stream(url: String): StreamInfo = streams.get(canonicalVideoUrl(url)) { extract { streamPermits.withPermit { StreamInfo.getInfo(service, canonicalVideoUrl(url)) } } }
+    suspend fun stream(url: String, priority: Boolean = true): StreamInfo {
+        val canonical = canonicalVideoUrl(url)
+        val permits = if (priority) streamPermits else metadataPermits
+        return streams.get(canonical) {
+            extract {
+                permits.withPermit {
+                    try {
+                        StreamInfo.getInfo(service, canonical)
+                    } catch (e: IOException) {
+                        if (!priority || e is ReCaptchaException) throw e
+                        delay(350)
+                        ensureActive()
+                        StreamInfo.getInfo(service, canonical)
+                    }
+                }
+            }
+        }
+    }
     suspend fun comments(url: String, page: Page?): Pair<List<Comment>, Page?> = extract {
         val result = if (page == null) {
             val info = CommentsInfo.getInfo(service, url)

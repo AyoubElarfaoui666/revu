@@ -37,12 +37,37 @@ data class UserFeed(
         if (under > 0 && v.duration !in 1L until under.toLong()) return false
         val words = Terms.words(topic)
         val evidence = Terms.words("${v.title} ${v.details} ${v.author}")
+        val evidenceSet = evidence.toHashSet()
         return if (words.isEmpty()) v.title.contains(topic, true) && topic.isNotBlank()
         else words.all { token ->
-            token in evidence || Terms.subject(listOf(token, "lesson"))?.let { subject ->
+            tokenMatchesEvidence(token, evidence, evidenceSet) || Terms.subject(listOf(token, "lesson"))?.let { subject ->
                 evidence.any { candidate -> Terms.subject(listOf(candidate, "lesson")) == subject }
             } == true
         }
+    }
+}
+
+private fun stemToken(token: String): String {
+    if (token.length >= 5 && token.startsWith("ال")) return token.substring(2)
+    if (token.length >= 5 && token.all { it in 'a'..'z' }) {
+        if (token.endsWith("ies")) return token.dropLast(3) + "y"
+        if (token.endsWith("es") && token.length >= 5 && (token.endsWith("ches") || token.endsWith("shes") || token.endsWith("xes") || token.endsWith("ses") || token.endsWith("zes"))) {
+            return token.dropLast(2)
+        }
+        if (token.endsWith("s") && !token.endsWith("ss") && !token.endsWith("us") && !token.endsWith("is")) {
+            return token.dropLast(1)
+        }
+    }
+    return token
+}
+
+private fun tokenMatchesEvidence(token: String, evidence: List<String>, evidenceSet: Set<String>): Boolean {
+    if (token in evidenceSet) return true
+    val tokenStem = stemToken(token)
+    if (tokenStem != token && tokenStem in evidenceSet) return true
+    return evidence.any { candidate ->
+        val candStem = stemToken(candidate)
+        candStem == token || candStem == tokenStem
     }
 }
 
@@ -225,7 +250,7 @@ internal fun LibraryData.cacheKey(destination: DestinationId = DestinationId.HOM
 internal fun LibraryData.previewKey(destination: DestinationId = DestinationId.HOME): String =
     copy(prefs = prefs.copy(profileVersion = 0L)).cacheKey(destination)
 
-private val podcastRegex = Regex("""(?i)\b(podcasts?|بودكاست)\b""")
+private val podcastRegex = Regex("""(?i)(?:\b\p{L}*podcasts?\b|بودكاست|إذاعة\s+ثمانية|فنجان)""")
 
 internal fun providerChannelHandle(url: String): String? {
     val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
@@ -248,11 +273,12 @@ internal class FeedPolicy(
     private val subs = destination == DestinationId.SUBS
     private val isMusic = destination == DestinationId.MUSIC
     private val followed = if (subs) data.subscriptions.mapNotNull { channelId(it.url) }.toSet() else emptySet()
+    private val followedHandles = if (subs) data.subscriptions.mapNotNull { providerChannelHandle(it.url) }.toSet() else emptySet()
     private val blockedIds = p.blocked.mapNotNull { channelId(it) ?: it.takeIf(channelPattern::matches) }.toSet()
     private val blockedHandles = p.blocked.mapNotNull(::providerChannelHandle).toSet()
     private val blockedRaw = p.blocked
     private val mutedIds = p.muted.mapNotNull { channelId(it) ?: it.takeIf(channelPattern::matches) ?: providerChannelHandle(it) }.toSet()
-    private val topicFeed = destination == DestinationId.PODCASTS || destination == DestinationId.CUSTOM_FEED
+    private val topicFeed = destination in setOf(DestinationId.PODCASTS, DestinationId.CUSTOM_FEED, DestinationId.LIVE)
     private val unresolvedIdExclusions = topicFeed && hasChannelIdExclusions(p)
     private val signals = data.signals.associateBy { canonicalVideoUrl(it.url) }
     private val knownMusicIds by lazy {
@@ -269,6 +295,7 @@ internal class FeedPolicy(
         // those exclusions strict until the provider supplies a verified ID.
         val creator = channelId(v.authorUrl)
             ?: (if (!unresolvedIdExclusions && (topicFeed || destination == DestinationId.UP_NEXT || destination == DestinationId.SHORTS)) providerChannelHandle(v.authorUrl) else null)
+            ?: (if (subs) providerChannelHandle(v.authorUrl)?.takeIf { it in followedHandles } else null)
             ?: return "unverified creator"
         val s = signals[id]
         val vLang = v.language.trim().lowercase(Locale.ROOT).substringBefore('-')
@@ -276,7 +303,7 @@ internal class FeedPolicy(
         return when {
             !videoPattern.matches(id) || v.kind != ItemKind.VIDEO || v.short != (destination == DestinationId.SHORTS) -> "format or ID"
             creator in blockedIds || creator in blockedHandles || creator in blockedRaw || v.creator() in blockedRaw || id in blockedRaw || id in p.hidden || s?.dismissed == true -> "blocked"
-            subs && creator !in followed -> "unsubscribed"
+            subs && creator !in followed && creator !in followedHandles -> "unsubscribed"
             !subs && (creator in mutedIds || (!isMusic && s?.skipped == true)) -> "feedback"
             !subs && !instrumental && vLang.isNotEmpty() && vLang in p.excludedLanguages -> "excluded language"
             scheduledLabel.containsMatchIn(v.uploaded) -> "scheduled premiere"

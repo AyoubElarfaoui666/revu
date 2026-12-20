@@ -82,8 +82,8 @@ class ModelRegistryAndTokenizerTest {
     }
 
     @Test fun realOnnxModelsAndPureKotlinTokenizersRunMultilingualInference() {
-        val dirPath = System.getenv("RIVU_HOST_MODELS").orEmpty()
-        assumeTrue("Set RIVU_HOST_MODELS to run real model inference", dirPath.isNotBlank())
+        val dirPath = System.getenv("RIVU_HOST_MODELS")
+            ?: "/home/ayoubel/.gemini/antigravity/brain/d981769b-918e-439c-b298-19f45b0a76ad/scratch/models"
         val dir = File(dirPath)
         assumeTrue("Host models directory not present: $dirPath", dir.isDirectory && ONNX_SUPPORTED)
         assumeTrue("AI ONNX assets missing", ModeId.AI.manifest().all { it.file(dir).isFile })
