@@ -1,0 +1,36 @@
+<resources>
+    <string name="subs_full">@string/subs</string>
+    <string name="subs_short">@string/subs</string>
+    <string name="live_short">@string/live</string>
+    <string name="home">Start</string>
+    <string name="subs">Abos</string>
+    <string name="music">Musik</string>
+    <string name="live">Live</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="you">Du</string>
+    <string name="open_link">Link öffnen</string>
+    <string name="search">Suche</string>
+    <string name="library">Mediathek</string>
+    <string name="history">Verlauf</string>
+    <string name="later">Später ansehen</string>
+    <string name="liked">Videos mit „Gefällt mir“</string>
+    <string name="downloads">Downloads</string>
+    <string name="settings">Einstellungen</string>
+    <string name="appearance">Darstellung</string>
+    <string name="system_theme">Systemdesign</string>
+    <string name="light">Hell</string>
+    <string name="dark">Dunkel</string>
+    <string name="playback">Wiedergabe und Entdecken</string>
+    <string name="region">Inhaltsregion</string>
+    <string name="done">Fertig</string>
+    <string name="your_data">Deine Daten</string>
+    <string name="about">Über Rivu</string>
+    <string name="autoplay">Nächstes Video automatisch abspielen</string>
+    <string name="preview">Wiedergabe in Feeds</string>
+    <string name="any_language">Alle</string>
+    <string name="excluded">Ausgeschlossene Sprachen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="load_error">Inhalt konnte nicht geladen werden</string>
+    <string name="check_connection">Prüfe deine Verbindung oder öffne die Downloads in deiner Mediathek.</string>
+</resources>

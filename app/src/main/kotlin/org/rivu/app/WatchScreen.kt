@@ -1,6 +1,8 @@
 @file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 package org.rivu.app
 
+import androidx.compose.ui.res.stringResource
+
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Rect
@@ -116,7 +118,7 @@ import kotlin.math.roundToInt
         if (message != null) Column(Modifier.fillMaxWidth().background(RivuTokens.Scrim).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(message, color = Color.White, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Row {
-                TextButton(vm::retryVideo) { Text("Retry", color = Color.White) }
+                TextButton(vm::retryVideo) { Text(stringResource(R.string.retry), color = Color.White) }
                 TextButton({
                     val url = vm.selected?.url ?: return@TextButton
                     val open = Intent(Intent.ACTION_VIEW, url.toUri())
@@ -125,7 +127,7 @@ import kotlin.math.roundToInt
                     }
                     try { context.startActivity(chooser) }
                     catch (_: android.content.ActivityNotFoundException) { vm.notice = "No app is available to open this video." }
-                }) { Text("Open externally", color = Color.White) }
+                }) { Text(stringResource(R.string.external_action), color = Color.White) }
             }
         }
     }
@@ -168,6 +170,7 @@ import kotlin.math.roundToInt
     var controlsVisible by remember(video.url) { mutableStateOf(true) }
     val info = vm.streamInfo
     val related = vm.upNext
+    val liveChannelKeys = vm.liveChannelLookupKeys
     val listState = rememberLazyListState()
     LaunchedEffect(video.url) { vm.loadComments() }
     LaunchedEffect(listState, video.url, related.size, vm.upNextHasMore, vm.upNextLoading, vm.upNextError) {
@@ -268,8 +271,8 @@ import kotlin.math.roundToInt
             }
             if (fullscreen && controlsVisible) {
                 val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
-                val liked = remember(vm.library.liked, videoId) { vm.library.liked.any { canonicalVideoUrl(it.url) == videoId } }
-                val saved = remember(vm.library.saved, videoId) { vm.library.saved.any { canonicalVideoUrl(it.url) == videoId } }
+                val liked = videoId in vm.likedIdSet
+                val saved = videoId in vm.savedIdSet
                 Row(Modifier.align(Alignment.BottomStart).padding(start = fullscreenSideInset, bottom = 8.dp)
                     .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .65f)),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -297,36 +300,34 @@ import kotlin.math.roundToInt
                     Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(enabled = video.authorUrl.isNotBlank()) {
                         vm.openChannel(video.authorUrl, video.author)
                     }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Avatar(video.avatar, video.author)
+                        Avatar(video.avatar, video.author, isLive = isChannelInKeySet(liveChannelKeys, video.authorUrl, video.author))
                         Column {
                             Text(video.author, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if ((info?.uploaderSubscriberCount ?: -1) >= 0) Text("${compactCount(info!!.uploaderSubscriberCount)} subscribers", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     val targetChannel = remember(video.authorUrl) { channelId(video.authorUrl) ?: canonicalChannelUrl(video.authorUrl) }
-                    val subscribed = remember(vm.library.subscriptions, targetChannel) {
-                        vm.library.subscriptions.any { (channelId(it.url) ?: canonicalChannelUrl(it.url)) == targetChannel }
-                    }
+                    val subscribed = targetChannel in vm.subscribedIdSet
                     Button({ vm.subscribe(Subscription(canonicalChannelUrl(video.authorUrl), video.author, video.avatar)) }, enabled = video.authorUrl.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(containerColor = if (subscribed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.onSurface,
-                            contentColor = if (subscribed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface)) { Text(if (subscribed) "Subscribed" else "Subscribe", fontSize = 13.sp) }
+                            contentColor = if (subscribed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface)) { Text(if (subscribed) stringResource(R.string.subscribed_action) else stringResource(R.string.subscribe_action), fontSize = 13.sp) }
                 }
             }
             item(key = "watch-actions", contentType = "watch-actions") {
                 val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
-                val liked = remember(vm.library.liked, videoId) { vm.library.liked.any { canonicalVideoUrl(it.url) == videoId } }
-                val saved = remember(vm.library.saved, videoId) { vm.library.saved.any { canonicalVideoUrl(it.url) == videoId } }
+                val liked = videoId in vm.likedIdSet
+                val saved = videoId in vm.savedIdSet
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionPill(if (liked) "Liked locally" else if ((info?.likeCount ?: -1) >= 0) compactCount(info!!.likeCount) else "Like", Icons.Outlined.ThumbUp, liked) { vm.toggleLike(video) }
-                    ActionPill("Share", Icons.AutoMirrored.Outlined.Reply) { shareVideo(context, video) }
-                    ActionPill("Download", Icons.Outlined.Download) { vm.prepareDownload(video) }
-                    ActionPill(if (saved) "Saved" else "Save", if (saved) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.PlaylistAdd, saved) { vm.toggleSave(video) }
-                    ActionPill("Playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) { vm.playlistVideo = video }
+                    ActionPill(if (liked) stringResource(R.string.liked_local) else if ((info?.likeCount ?: -1) >= 0) compactCount(info!!.likeCount) else stringResource(R.string.like_action), Icons.Outlined.ThumbUp, liked) { vm.toggleLike(video) }
+                    ActionPill(stringResource(R.string.share_action), Icons.AutoMirrored.Outlined.Reply) { shareVideo(context, video) }
+                    ActionPill(stringResource(R.string.download_action), Icons.Outlined.Download) { vm.prepareDownload(video) }
+                    ActionPill(if (saved) stringResource(R.string.saved_action) else stringResource(R.string.save_action), if (saved) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.PlaylistAdd, saved) { vm.toggleSave(video) }
+                    ActionPill(stringResource(R.string.playlist_action), Icons.AutoMirrored.Outlined.PlaylistAdd) { vm.playlistVideo = video }
                 }
             }
             item(key = "watch-comments", contentType = "watch-comments") {
                 Column(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { showComments = true; vm.loadComments() }.padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Text("Comments", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Icon(Icons.Outlined.UnfoldMore, null, Modifier.size(20.dp)) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.comments_action), Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Icon(Icons.Outlined.UnfoldMore, null, Modifier.size(20.dp)) }
                     val preview = vm.comments.items.firstOrNull()
                     if (preview != null) Row(Modifier.padding(top = RivuTokens.SpaceSmall), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Avatar(preview.avatar, preview.author, size = 24.dp)
@@ -336,8 +337,17 @@ import kotlin.math.roundToInt
                         Modifier.padding(top = RivuTokens.SpaceSmall), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            item(key = "up-next-header", contentType = "section-header") { HorizontalDivider(); Text("Up next", Modifier.padding(16.dp), fontWeight = FontWeight.SemiBold) }
-            items(related, key = { it.url }, contentType = { it.kind }) { item -> VideoCard(item, { vm.open(item) }, { vm.openChannel(item.authorUrl, item.author) }, { vm.menuVideo = item }, sharperThumbnail = true) }
+            item(key = "up-next-header", contentType = "section-header") { HorizontalDivider(); Text(stringResource(R.string.up_next), Modifier.padding(16.dp), fontWeight = FontWeight.SemiBold) }
+            items(related, key = { it.url }, contentType = { it.kind }) { item ->
+                VideoCard(
+                    item,
+                    { vm.open(item) },
+                    { vm.openChannel(item.authorUrl, item.author) },
+                    { vm.menuVideo = item },
+                    sharperThumbnail = true,
+                    isChannelLive = isChannelInKeySet(liveChannelKeys, item.authorUrl, item.author),
+                )
+            }
             if (vm.upNextLoading) item(key = "up-next-loading", contentType = "loading") { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) } }
             else if (vm.upNextError != null) item(key = "up-next-error", contentType = "action") { TextButton(onClick = { vm.moreUpNext(retry = true) }, modifier = Modifier.fillMaxWidth()) { Text("Retry loading suggestions") } }
             else if (vm.upNextHasMore) item(key = "up-next-more", contentType = "action") { TextButton(onClick = { vm.moreUpNext() }, modifier = Modifier.fillMaxWidth()) { Text("Load more suggestions") } }
@@ -377,7 +387,7 @@ import kotlin.math.roundToInt
         if (video.author.isNotBlank()) Row(Modifier.fillMaxWidth().padding(top = 20.dp).clickable(enabled = video.authorUrl.isNotBlank()) {
             showDescription = false; vm.openChannel(video.authorUrl, video.author)
         }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Avatar(video.avatar, video.author, size = 44.dp)
+            Avatar(video.avatar, video.author, size = 44.dp, isLive = isChannelInKeySet(liveChannelKeys, video.authorUrl, video.author))
             Column(Modifier.weight(1f)) {
                 Text(video.author, fontWeight = FontWeight.SemiBold)
                 if ((info?.uploaderSubscriberCount ?: -1) >= 0) Text("${compactCount(info!!.uploaderSubscriberCount)} subscribers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

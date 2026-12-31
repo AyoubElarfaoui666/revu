@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">Idioma do app</string>
+    <string name="subscribe_action">Inscrever-se</string>
+    <string name="subscribed_action">Inscrito</string>
+    <string name="share_action">Compartilhar</string>
+    <string name="download_action">Baixar</string>
+    <string name="save_action">Salvar</string>
+    <string name="saved_action">Salvo</string>
+    <string name="playlist_action">Playlist</string>
+    <string name="comments_action">Comentários</string>
+    <string name="up_next">A seguir</string>
+    <string name="new_playlist">Nova playlist</string>
+    <string name="close_action">Fechar</string>
+    <string name="like_action">Gostei</string>
+    <string name="liked_local">Curtido neste dispositivo</string>
+    <string name="view_all">Ver tudo</string>
+    <string name="external_action">Abrir em outro app</string>
+    <string name="save_playlist">Salvar na playlist</string>
+</resources>

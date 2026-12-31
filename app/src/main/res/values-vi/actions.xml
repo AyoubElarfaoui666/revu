@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">Ngôn ngữ ứng dụng</string>
+    <string name="subscribe_action">Đăng ký</string>
+    <string name="subscribed_action">Đã đăng ký</string>
+    <string name="share_action">Chia sẻ</string>
+    <string name="download_action">Tải xuống</string>
+    <string name="save_action">Lưu</string>
+    <string name="saved_action">Đã lưu</string>
+    <string name="playlist_action">Danh sách phát</string>
+    <string name="comments_action">Bình luận</string>
+    <string name="up_next">Tiếp theo</string>
+    <string name="new_playlist">Danh sách phát mới</string>
+    <string name="close_action">Đóng</string>
+    <string name="like_action">Thích</string>
+    <string name="liked_local">Đã thích trên thiết bị</string>
+    <string name="view_all">Xem tất cả</string>
+    <string name="external_action">Mở bằng ứng dụng khác</string>
+    <string name="save_playlist">Lưu vào danh sách phát</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">रीफ्रेश करा</string>
+    <string name="feed_more">आणखी लोड करा</string>
+    <string name="feed_latest">तुमच्या चॅनलवरील नवीन व्हिडिओ</string>
+    <string name="top_songs">तुम्ही सर्वाधिक ऐकलेली गाणी</string>
+    <string name="top_songs_subtitle">ऐकलेल्या संख्येनुसार प्लेलिस्ट</string>
+    <string name="feed_no_live">थेट प्रक्षेपण आढळले नाही</string>
+    <string name="feed_no_episodes">नवीन भाग आढळले नाहीत</string>
+    <string name="feed_no_matches">सध्या नवीन परिणाम नाहीत</string>
+    <string name="feed_subscribe_hint">नवीन व्हिडिओ येथे पाहण्यासाठी चॅनलचे सदस्य व्हा.</string>
+    <string name="feed_caught_up">तुम्ही सर्व नवीन व्हिडिओ पाहिले आहेत</string>
+    <string name="music_styles">संगीताचे प्रकार</string>
+</resources>

@@ -1,0 +1,36 @@
+<resources>
+    <string name="subs_full">@string/subs</string>
+    <string name="subs_short">اشتراكات</string>
+    <string name="live_short">@string/live</string>
+    <string name="home">الرئيسية</string>
+    <string name="subs">الاشتراكات</string>
+    <string name="music">الموسيقى</string>
+    <string name="live">مباشر</string>
+    <string name="podcasts">بودكاست</string>
+    <string name="you">أنت</string>
+    <string name="open_link">فتح رابط</string>
+    <string name="search">بحث</string>
+    <string name="library">المكتبة</string>
+    <string name="history">السجل</string>
+    <string name="later">المشاهدة لاحقًا</string>
+    <string name="liked">فيديوهات أعجبتني</string>
+    <string name="downloads">التنزيلات</string>
+    <string name="settings">الإعدادات</string>
+    <string name="appearance">المظهر</string>
+    <string name="system_theme">مظهر الجهاز</string>
+    <string name="light">فاتح</string>
+    <string name="dark">داكن</string>
+    <string name="playback">التشغيل والاكتشاف</string>
+    <string name="region">منطقة المحتوى</string>
+    <string name="done">تم</string>
+    <string name="your_data">بياناتك</string>
+    <string name="about">حول Rivu</string>
+    <string name="autoplay">تشغيل الفيديو التالي تلقائيًا</string>
+    <string name="preview">التشغيل في الخلاصات</string>
+    <string name="any_language">الكل</string>
+    <string name="excluded">اللغات المستبعدة</string>
+    <string name="cancel">إلغاء</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="load_error">تعذّر تحميل المحتوى</string>
+    <string name="check_connection">تحقق من اتصالك أو افتح التنزيلات في المكتبة.</string>
+</resources>

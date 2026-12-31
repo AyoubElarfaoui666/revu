@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">செயலியின் மொழி</string>
+    <string name="subscribe_action">குழுசேர்</string>
+    <string name="subscribed_action">குழுசேர்ந்துள்ளீர்கள்</string>
+    <string name="share_action">பகிர்</string>
+    <string name="download_action">பதிவிறக்கு</string>
+    <string name="save_action">சேமி</string>
+    <string name="saved_action">சேமிக்கப்பட்டது</string>
+    <string name="playlist_action">பிளேலிஸ்ட்</string>
+    <string name="comments_action">கருத்துகள்</string>
+    <string name="up_next">அடுத்த வீடியோ</string>
+    <string name="new_playlist">புதிய பிளேலிஸ்ட்</string>
+    <string name="close_action">மூடு</string>
+    <string name="like_action">விருப்பம்</string>
+    <string name="liked_local">சாதனத்தில் விரும்பப்பட்டது</string>
+    <string name="view_all">அனைத்தையும் பார்</string>
+    <string name="external_action">வேறு செயலியில் திற</string>
+    <string name="save_playlist">பிளேலிஸ்டில் சேமி</string>
+</resources>

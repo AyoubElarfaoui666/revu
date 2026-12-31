@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">App language</string>
+    <string name="subscribe_action">Subscribe</string>
+    <string name="subscribed_action">Subscribed</string>
+    <string name="share_action">Share</string>
+    <string name="download_action">Download</string>
+    <string name="save_action">Save</string>
+    <string name="saved_action">Saved</string>
+    <string name="playlist_action">Playlist</string>
+    <string name="comments_action">Comments</string>
+    <string name="up_next">Up next</string>
+    <string name="new_playlist">New playlist</string>
+    <string name="close_action">Close</string>
+    <string name="like_action">Like</string>
+    <string name="liked_local">Liked locally</string>
+    <string name="view_all">View all</string>
+    <string name="external_action">Open externally</string>
+    <string name="save_playlist">Save to playlist</string>
+</resources>

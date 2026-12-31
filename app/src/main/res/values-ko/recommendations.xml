@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">기본 · 빠르고 가벼움</string>
+    <string name="lite_info">기기에서 학습하며 전력 사용이 적고 추가 다운로드가 없습니다.</string>
+    <string name="ai_label">고급 · 다국어 추천</string>
+    <string name="ai_info">기기에서 여러 언어의 주제를 연결합니다. Hugging Face에서 모델을 선택적으로 다운로드합니다.</string>
+    <string name="clear_rec">추천 캐시 삭제</string>
+    <string name="reset_rec">추천 프로필 초기화</string>
+    <string name="how_rec">시청 시간, 검색, 좋아요, 저장, 구독으로 기기에서 순위를 정합니다. YouTube에 주제 검색 등 콘텐츠 요청을 보냅니다. 비공개 모드에서는 기록 및 학습을 중지하고 직접 저장한 항목과 구독은 유지합니다.</string>
+    <string name="get_model">AI 모델 다운로드</string>
+    <string name="delete_model">AI 모델 삭제</string>
+    <string name="pause_model">일시중지</string>
+    <string name="resume_model">재개 또는 재시도</string>
+    <string name="storage_rec">저장됨</string>
+    <string name="smart">스마트 탐색</string>
+    <string name="smart_privacy">Rivu를 닫아도 조건에 맞는 Wi-Fi에서 선택한 주제와 채널을 YouTube에 요청합니다. 프로필과 AI 점수는 기기에 남습니다. 언제든 주제를 검토하거나 일시중지 또는 해제할 수 있습니다.</string>
+    <string name="smart_enable">백그라운드 탐색 허용</string>
+    <string name="smart_wifi">확인된 무제한 Wi-Fi만</string>
+    <string name="smart_power">충전 중에만</string>
+    <string name="smart_topics">관심사와 반복 활동에 따라 허용된 주제</string>
+    <string name="smart_budget">일일 요청 및 데이터 한도</string>
+    <string name="smart_paused">개인정보 설정으로 일시중지됨</string>
+    <string name="smart_times">지난번 %1$s · 다음 가능 시간 %2$s</string>
+    <string name="smart_refresh">지금 새로고침</string>
+    <string name="smart_new">새 추천 보기</string>
+    <string name="smart_channel">이 채널을 추천하는 이유</string>
+    <string name="reset_info">학습한 관심사와 의견을 지울까요? 차단 목록, 기록과 보관함은 유지됩니다.</string>
+    <string name="smart_public_feeds">내 언어로 YouTube에서 일반 동영상, 음악, 실시간 스트림 및 팟캐스트 검색</string>
+</resources>

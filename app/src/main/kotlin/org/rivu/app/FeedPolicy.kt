@@ -25,7 +25,7 @@ data class UserFeed(
     fun route() = Route(RouteKind.HOME, "feed/$id", name, "videos", DestinationId.CUSTOM_FEED)
     fun matches(v: Video): Boolean {
         if (language.isNotEmpty()) {
-            val vLang = v.language.trim().lowercase(Locale.ROOT).substringBefore('-')
+            val vLang = languageCode(v.language)
             if (vLang.isEmpty()) return false
             val langOk = when (language) {
                 "ar" -> vLang == "ar" || vLang == "ary"
@@ -209,7 +209,32 @@ internal fun hasChannelIdExclusions(prefs: Preferences): Boolean = (prefs.blocke
     channelId(it) != null || channelPattern.matches(it)
 }
 private val videoPattern = Regex("https://www.youtube.com/watch\\?v=[\\w-]{11}")
-private val scheduledLabel = Regex("""(?i)\b(premieres?|scheduled|upcoming)\b""")
+internal val scheduledLabel = Regex("""(?i)\b(premieres?|scheduled|upcoming|starts\s+in|waiting)\b|(عرض\s+أول|مجدول)""")
+
+/** Strict check for broadcasts actively streaming in real time right now (excludes scheduled/upcoming/ended). */
+internal fun Video.isActiveRealTimeLive(now: Long = System.currentTimeMillis()): Boolean =
+    kind == ItemKind.VIDEO &&
+        liveNow &&
+        !scheduledLabel.containsMatchIn(uploaded) &&
+        (uploadedAt <= 0L || uploadedAt <= now)
+
+/** Channel IDs are case sensitive. Never assign a live badge by shared display name. */
+private fun channelIdentity(url: String, name: String): String? {
+    channelId(url)?.let { return "id:$it" }
+    providerChannelHandle(url)?.let { return "h:" + it.lowercase(Locale.ROOT) }
+    if (url.isNotBlank()) return "u:" + canonicalChannelUrl(url)
+    return normalizeName(name).takeIf { it.length >= 2 }?.let { "n:$it" }
+}
+
+internal fun channelIdentityKeys(url: String, name: String = ""): List<String> =
+    listOfNotNull(channelIdentity(url, name))
+
+internal fun isChannelInKeySet(keys: Set<String>, url: String, name: String = ""): Boolean =
+    keys.isNotEmpty() && channelIdentity(url, name) in keys
+
+internal const val LIVE_TTL_MS = 5 * 60_000L
+internal fun Video.isFreshBroadcast(now: Long) =
+    isActiveRealTimeLive(now) && observed > 0 && now - observed in 0 until LIVE_TTL_MS
 
 internal val Route.suggested get() = destination.agePolicy() != AgePolicy.UNRESTRICTED
 
@@ -227,6 +252,7 @@ internal fun LibraryData.cacheKey(destination: DestinationId = DestinationId.HOM
     country,
     Locale.getDefault().toLanguageTag(),
     prefs.mode,
+    prefs.discovery,
     if (destination.agePolicy() == AgePolicy.ALL_ERAS) "all-eras" else prefs.hours.toString(),
     prefs.profileVersion,
     prefs.topics,
@@ -250,7 +276,11 @@ internal fun LibraryData.cacheKey(destination: DestinationId = DestinationId.HOM
 internal fun LibraryData.previewKey(destination: DestinationId = DestinationId.HOME): String =
     copy(prefs = prefs.copy(profileVersion = 0L)).cacheKey(destination)
 
-private val podcastRegex = Regex("""(?i)(?:\b\p{L}*podcasts?\b|بودكاست|إذاعة\s+ثمانية|فنجان)""")
+// Explicit format evidence in every script used by our built-in podcast searches.
+private val podcastRegex = Regex(
+    """(?iu)(?:\b\p{L}*p[oó]dcasts?\b|بودكاست|إذاعة\s+ثمانية|فنجان|播客|पॉडकास्ट|পডকাস্ট|подкаст[а-я]*|پوڈکاسٹ|ポッドキャスト|팟캐스트|பாட்காஸ்ட்|పాడ్‌?కాస్ట్)"""
+)
+internal fun Video.hasPodcastEvidence() = podcastRegex.containsMatchIn("$title $author ${details.take(300)}")
 
 internal fun providerChannelHandle(url: String): String? {
     val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
@@ -264,7 +294,7 @@ internal class FeedPolicy(
     private val data: LibraryData,
     private val route: Route,
     private val now: Long = System.currentTimeMillis(),
-    private val liveTtlMs: Long = 5 * 60_000L,
+    private val liveTtlMs: Long = LIVE_TTL_MS,
 ) {
     private val p = data.prefs
     private val destination = route.destination
@@ -280,12 +310,14 @@ internal class FeedPolicy(
     private val mutedIds = p.muted.mapNotNull { channelId(it) ?: it.takeIf(channelPattern::matches) ?: providerChannelHandle(it) }.toSet()
     private val topicFeed = destination in setOf(DestinationId.PODCASTS, DestinationId.CUSTOM_FEED, DestinationId.LIVE)
     private val unresolvedIdExclusions = topicFeed && hasChannelIdExclusions(p)
-    private val signals = data.signals.associateBy { canonicalVideoUrl(it.url) }
+    private val signals = RecommendationEngine.signalsByVideo(data)
+    private val excluded = p.excludedLanguages.mapTo(hashSetOf(), ::languageCode)
+    private val knownTracks by lazy { MusicPolicy.localLibraryTracks(data.profile()) }
     private val knownMusicIds by lazy {
-        if (!isMusic) emptySet() else MusicPolicy.localLibraryTracks(data).mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
+        if (!isMusic) emptySet() else knownTracks.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
     }
     private val knownMusicCreators by lazy {
-        if (!isMusic) emptySet() else MusicPolicy.localLibraryTracks(data).mapNotNullTo(hashSetOf()) { channelId(it.authorUrl) ?: it.creator() }
+        if (!isMusic) emptySet() else knownTracks.mapNotNullTo(hashSetOf()) { channelId(it.authorUrl) ?: it.creator() }
     }
 
     fun rejection(v: Video): String? {
@@ -298,30 +330,31 @@ internal class FeedPolicy(
             ?: (if (subs) providerChannelHandle(v.authorUrl)?.takeIf { it in followedHandles } else null)
             ?: return "unverified creator"
         val s = signals[id]
-        val vLang = v.language.trim().lowercase(Locale.ROOT).substringBefore('-')
+        val vLang = languageCode(v.language)
         val instrumental = isMusic && MusicPolicy.isInstrumental(v)
         return when {
             !videoPattern.matches(id) || v.kind != ItemKind.VIDEO || v.short != (destination == DestinationId.SHORTS) -> "format or ID"
             creator in blockedIds || creator in blockedHandles || creator in blockedRaw || v.creator() in blockedRaw || id in blockedRaw || id in p.hidden || s?.dismissed == true -> "blocked"
             subs && creator !in followed && creator !in followedHandles -> "unsubscribed"
             !subs && (creator in mutedIds || (!isMusic && s?.skipped == true)) -> "feedback"
-            !subs && !instrumental && vLang.isNotEmpty() && vLang in p.excludedLanguages -> "excluded language"
+            !subs && !instrumental && vLang.isNotEmpty() && (vLang in excluded || vLang == "ary" && "ar" in excluded) -> "excluded language"
             scheduledLabel.containsMatchIn(v.uploaded) -> "scheduled premiere"
             v.uploadedAt > now -> "future upload"
             agePolicy == AgePolicy.LIVE_ONLY -> if (v.liveNow && v.observed > 0 && now - v.observed in 0L until liveTtlMs) null else "unverified live"
             v.liveNow -> "live stream"
             agePolicy == AgePolicy.RECENT_ONLY && (v.uploadedAt <= 0 || now - v.uploadedAt + v.uncertainty > p.hours * HOUR) -> "outside verified window"
-            destination == DestinationId.HOME && v.duration > 0 && (s?.coverageMs ?: 0L) >= v.duration * 950L -> "completed"
+            (destination == DestinationId.HOME || destination == DestinationId.PODCASTS) && v.duration > 0 && (s?.coverageMs ?: 0L) >= v.duration * 950L -> "completed"
             destination == DestinationId.CUSTOM_FEED && custom?.matches(v) != true -> "custom criteria"
             isMusic && !MusicPolicy.isCredibleMusic(v, knownMusicIds, knownMusicCreators) -> "music evidence"
-            destination == DestinationId.PODCASTS && !(v.duration >= 600 && podcastRegex.containsMatchIn("${v.title} ${v.author} ${v.details}")) -> "podcast evidence"
+            destination == DestinationId.PODCASTS && !(v.duration >= 600 && v.hasPodcastEvidence()) -> "podcast evidence"
             else -> null
         }
     }
 
     fun filter(items: List<Video>): List<Video> {
         if (agePolicy == AgePolicy.UNRESTRICTED) return items
-        val eligible = items.filter { rejection(it) == null }.distinctBy { canonicalVideoUrl(it.url) }
+        val pool = if (destination == DestinationId.LIVE) currentBroadcasts(items, now, liveTtlMs) else items
+        val eligible = pool.filter { rejection(it) == null }.distinctBy { canonicalVideoUrl(it.url) }
         return if (subs) eligible.sortedWith(compareByDescending<Video> { it.uploadedAt }.thenBy { canonicalVideoUrl(it.url) }) else eligible
     }
 
@@ -341,6 +374,15 @@ internal class FeedPolicy(
             }
             val exposure = p.impressions.mapValues { it.value.toDouble() }
             return MusicPolicy.mixMusic(deduped, exposure).map { it.video }
+        }
+        if (destination == DestinationId.LIVE) {
+            val subKeys = data.subscriptions.flatMapTo(hashSetOf()) { channelIdentityKeys(it.url, it.name) }
+            val (subLives, otherLives) = list.partition { isChannelInKeySet(subKeys, it.authorUrl, it.author) }
+            fun arrange(itemsPart: List<Video>): List<Video> {
+                if (itemsPart.zipWithNext().none { channelId(it.first.authorUrl) == channelId(it.second.authorUrl) }) return itemsPart
+                return mix(itemsPart.mapIndexed { i, v -> Ranked(v, -i.toDouble(), "") }).map { it.video }
+            }
+            return arrange(subLives) + arrange(otherLives)
         }
         if (list.zipWithNext().none { channelId(it.first.authorUrl) == channelId(it.second.authorUrl) }) return list
         return mix(list.mapIndexed { i, v -> Ranked(v, -i.toDouble(), "") }).map { it.video }
@@ -371,7 +413,11 @@ internal fun mix(pool: List<Ranked>, prior: List<Video> = emptyList()): List<Ran
     while (left.isNotEmpty()) {
         // Prefer a different creator, but don't discard useful results when
         // all remaining candidates happen to be from the same channel.
-        val i = left.indexOfFirst { creator(it.video) != last }.let { if (it < 0) 0 else it }
+        val i = left.indexOfFirst { creator(it.video) != last }
+        if (i < 0) {
+            out.addAll(left)
+            break
+        }
         val row = left.removeAt(i)
         last = creator(row.video)
         out.add(row)

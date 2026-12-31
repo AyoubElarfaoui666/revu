@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">ডিফল্ট · দ্রুত ও হালকা</string>
+    <string name="lite_info">ডিভাইসে শেখে। কম ব্যাটারি লাগে, বাড়তি ডাউনলোড নেই।</string>
+    <string name="ai_label">উন্নত · বহুভাষিক সুপারিশ</string>
+    <string name="ai_info">ডিভাইসেই নানা ভাষার বিষয় মেলায়। Hugging Face থেকে ঐচ্ছিক ডাউনলোড।</string>
+    <string name="clear_rec">সুপারিশের ক্যাশ মুছুন</string>
+    <string name="reset_rec">সুপারিশের প্রোফাইল রিসেট করুন</string>
+    <string name="how_rec">দেখার সময়, অনুসন্ধান, পছন্দ, সংরক্ষণ ও সাবস্ক্রিপশন ডিভাইসে ক্রম ঠিক করে। বিষয় অনুসন্ধানসহ অনুরোধ YouTube পায়। ব্যক্তিগত মোডে ইতিহাস ও শেখা থামে। নিজে সেভ করা ভিডিও ও সাবস্ক্রিপশন থাকে।</string>
+    <string name="get_model">AI মডেল ডাউনলোড</string>
+    <string name="delete_model">AI মডেল মুছুন</string>
+    <string name="pause_model">বিরতি</string>
+    <string name="resume_model">চালান বা আবার চেষ্টা করুন</string>
+    <string name="storage_rec">সংরক্ষিত</string>
+    <string name="smart">স্মার্ট অনুসন্ধান</string>
+    <string name="smart_privacy">Rivu বন্ধ থাকলেও উপযুক্ত ওয়াই-ফাইয়ে বাছাই করা বিষয় ও চ্যানেল YouTube থেকে চাওয়া হয়। প্রোফাইল ও AI স্কোর ডিভাইসেই থাকে। যেকোনো সময় বিষয় দেখুন, বিরতি দিন বা বন্ধ করুন।</string>
+    <string name="smart_enable">ব্যাকগ্রাউন্ডে অনুসন্ধানের অনুমতি দিন</string>
+    <string name="smart_wifi">শুধু যাচাই করা সীমাহীন ওয়াই-ফাই</string>
+    <string name="smart_power">শুধু চার্জের সময়</string>
+    <string name="smart_topics">আগ্রহ ও নিয়মিত কাজ অনুযায়ী অনুমোদিত বিষয়</string>
+    <string name="smart_budget">দৈনিক অনুরোধ ও ডেটার সীমা</string>
+    <string name="smart_paused">গোপনীয়তার জন্য বিরতি</string>
+    <string name="smart_times">শেষবার %1$s · পরের সুযোগ %2$s</string>
+    <string name="smart_refresh">এখনই রিফ্রেশ করুন</string>
+    <string name="smart_new">নতুন সুপারিশ দেখান</string>
+    <string name="smart_channel">এই চ্যানেল কেন?</string>
+    <string name="reset_info">শেখা আগ্রহ ও মতামত মুছবেন? ব্লক, ইতিহাস ও লাইব্রেরি থাকবে।</string>
+    <string name="smart_public_feeds">আমার ভাষায় সাধারণ ভিডিও, গান, লাইভ ও পডকাস্টের জন্য YouTube-এ খুঁজুন</string>
+</resources>

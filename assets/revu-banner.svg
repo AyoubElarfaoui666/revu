@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="450" viewBox="0 0 1440 450" role="img" aria-labelledby="title desc">
-  <title id="title">Revu</title>
+  <title id="title">Rivu</title>
   <desc id="desc">Your video space, made personal. An independent Android app.</desc>
   <rect width="1440" height="450" rx="28" fill="#101116"/>
   <path d="M1040 0h400v450H815z" fill="#181a21"/>
@@ -7,7 +7,7 @@
   <circle cx="1300" cy="60" r="205" fill="#f23b3b" opacity=".08"/>
   <rect x="82" y="83" width="74" height="74" rx="21" fill="#f43d3d"/>
   <path d="M104 137V102h19c13 0 17 17 5 21l11 14h-11l-10-13h-5v13zm9-27v7h10c5 0 5-7 0-7z" fill="#fff" fill-rule="evenodd"/>
-  <text x="177" y="140" fill="#f8f8fa" font-family="Arial, sans-serif" font-size="65" font-weight="700" letter-spacing="-3">revu</text>
+  <text x="177" y="140" fill="#f8f8fa" font-family="Arial, sans-serif" font-size="65" font-weight="700" letter-spacing="-3">rivu</text>
   <text x="84" y="238" fill="#f8f8fa" font-family="Arial, sans-serif" font-size="45" font-weight="700" letter-spacing="-1">Your video space,</text>
   <text x="84" y="292" fill="#f8f8fa" font-family="Arial, sans-serif" font-size="45" font-weight="700" letter-spacing="-1">made personal.</text>
   <rect x="84" y="335" width="130" height="33" rx="16" fill="#302126"/>

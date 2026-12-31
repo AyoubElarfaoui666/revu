@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">Ekspor profil</string>
+    <string name="profile_export_detail">Koleksi, pencarian, progres, setelan dan preferensi yang dipelajari</string>
+    <string name="profile_restore">Pulihkan profil</string>
+    <string name="profile_restore_detail">Tinjau JSON Rivu sebelum mengganti profil</string>
+    <string name="profile_subs">Impor langganan saja</string>
+    <string name="profile_subs_detail">Tambahkan kanal dari NewPipe atau Rivu tanpa mengganti profil</string>
+    <string name="profile_warning">JSON tanpa enkripsi ini memuat pencarian, riwayat tontonan, masukan dan preferensi AI. Simpan di tempat aman. Media dan model AI tetap di perangkat ini.</string>
+    <string name="profile_replace">Ganti profil ini?</string>
+    <string name="profile_counts">Langganan %1$d · Ditonton %2$d\nDisukai %3$d · Disimpan %4$d · Playlist %5$d\nSinyal %6$d · Posisi %7$d</string>
+    <string name="profile_replace_detail">Koleksi, riwayat, pencarian, setelan dan preferensi yang dipelajari akan diganti. Ekspor dahulu untuk menyimpannya. Unduhan lokal tetap ada. Unduh ulang media lain dan model AI jika perlu.</string>
+    <string name="profile_legacy">Berkas lama. Posisi dan setelan penemuan cerdas akan direset.</string>
+    <string name="profile_background">Pulihkan penemuan latar belakang dan notifikasi yang aktif di berkas</string>
+    <string name="profile_confirm">Ganti profil</string>
+    <string name="profile_exported">Profil diekspor</string>
+    <string name="profile_restored">Profil dipulihkan</string>
+    <string name="profile_export_error">Ekspor gagal. Periksa ruang dan batas 16 MB.</string>
+    <string name="profile_restore_error">Gagal menyimpan. Periksa ruang penyimpanan.</string>
+    <string name="profile_invalid">Pilih JSON Rivu yang valid hingga 16 MB. Tidak ada perubahan.</string>
+    <string name="profile_partial">Koleksi dipulihkan. Periksa setelan latar belakang dan AI.</string>
+    <string name="resume_watching">Lanjutkan menonton</string>
+    <string name="time_left">Sisa %1$s</string>
+    <string name="dismiss_resume">Sembunyikan Lanjutkan menonton</string>
+    <string name="local_library">Koleksi di perangkat ini</string>
+    <string name="transferred_download">Dari perangkat lain · Ketuk untuk mengunduh</string>
+</resources>

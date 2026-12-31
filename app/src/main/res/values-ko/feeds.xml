@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">새로고침</string>
+    <string name="feed_more">더 보기</string>
+    <string name="feed_latest">구독 채널의 최신 동영상</string>
+    <string name="top_songs">자주 듣는 노래</string>
+    <string name="top_songs_subtitle">청취 횟수순 재생목록</string>
+    <string name="feed_no_live">진행 중인 실시간 방송이 없습니다</string>
+    <string name="feed_no_episodes">최근 에피소드가 없습니다</string>
+    <string name="feed_no_matches">새로운 결과가 없습니다</string>
+    <string name="feed_subscribe_hint">채널을 구독하면 여기에 최신 동영상이 표시됩니다.</string>
+    <string name="feed_caught_up">최신 동영상을 모두 확인했습니다</string>
+    <string name="music_styles">음악 장르</string>
+</resources>

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Revu (previously named Rivu) is licensed GPL-3.0-or-later. See `LICENSE`.
+Rivu is licensed GPL-3.0-or-later. See `LICENSE`.
 
 | Dependency | Pinned version | License / source |
 |---|---|---|
@@ -18,8 +18,8 @@ Revu (previously named Rivu) is licensed GPL-3.0-or-later. See `LICENSE`.
 
 NewPipe Extractor also depends on jsoup (MIT), Rhino (MPL-2.0), protobuf (BSD-3-Clause), and jsr305 (BSD-style). The exact resolved dependency graph can be reproduced with `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`.
 
-Keep these notices and the project’s corresponding source available when distributing binaries. Review dependency licenses and F-Droid scanning results before public distribution. Revu's own logo and UI source are included under the project license.
+Keep these notices and the project’s corresponding source available when distributing binaries. Review dependency licenses and F-Droid scanning results before public distribution. Rivu's own logo and UI source are included under the project license.
 
-YouTube is a trademark of Google LLC. NewPipe is an independent project by Team NewPipe/NewPipe e.V. Revu is not affiliated with either project or Google.
+YouTube is a trademark of Google LLC. NewPipe is an independent project by Team NewPipe/NewPipe e.V. Rivu is not affiliated with either project or Google.
 
 Selected Material icon source provenance is recorded in `material-icons-provenance.txt`; original copyright headers are retained. The Apache 2.0 license text is in `licenses/Apache-2.0.txt`.

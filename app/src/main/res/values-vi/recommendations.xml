@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">Mặc định · Nhanh và nhẹ</string>
+    <string name="lite_info">Học trên thiết bị, ít tốn pin và không cần tải thêm.</string>
+    <string name="ai_label">Nâng cao · Đề xuất đa ngôn ngữ</string>
+    <string name="ai_info">Liên kết chủ đề đa ngôn ngữ trên thiết bị. Có thể tải mô hình từ Hugging Face.</string>
+    <string name="clear_rec">Xóa bộ nhớ đệm đề xuất</string>
+    <string name="reset_rec">Đặt lại hồ sơ đề xuất</string>
+    <string name="how_rec">Thời gian xem, tìm kiếm, lượt thích, lưu và đăng ký giúp xếp hạng cục bộ. YouTube nhận yêu cầu nội dung và tìm chủ đề. Chế độ riêng tư dừng ghi lịch sử và học, vẫn giữ mục lưu và đăng ký thủ công.</string>
+    <string name="get_model">Tải mô hình AI</string>
+    <string name="delete_model">Xóa mô hình AI</string>
+    <string name="pause_model">Tạm dừng</string>
+    <string name="resume_model">Tiếp tục hoặc thử lại</string>
+    <string name="storage_rec">Đã lưu</string>
+    <string name="smart">Khám phá thông minh</string>
+    <string name="smart_privacy">Khi đóng Rivu, ứng dụng dùng Wi-Fi phù hợp để yêu cầu chủ đề và kênh đã chọn từ YouTube. Hồ sơ và điểm AI nằm trên thiết bị. Bạn có thể xem chủ đề, tạm dừng hoặc tắt bất cứ lúc nào.</string>
+    <string name="smart_enable">Cho phép khám phá nền</string>
+    <string name="smart_wifi">Chỉ Wi-Fi đã xác thực và không giới hạn</string>
+    <string name="smart_power">Chỉ khi sạc</string>
+    <string name="smart_topics">Chủ đề được phép từ sở thích và hoạt động thường xuyên</string>
+    <string name="smart_budget">Giới hạn yêu cầu và dữ liệu mỗi ngày</string>
+    <string name="smart_paused">Tạm dừng do quyền riêng tư</string>
+    <string name="smart_times">Lần trước %1$s · Lần tới %2$s</string>
+    <string name="smart_refresh">Làm mới ngay</string>
+    <string name="smart_new">Xem đề xuất mới</string>
+    <string name="smart_channel">Vì sao có kênh này?</string>
+    <string name="reset_info">Xóa sở thích đã học và phản hồi? Vẫn giữ danh sách chặn, lịch sử và thư viện.</string>
+    <string name="smart_public_feeds">Tìm video phổ thông, nhạc, nội dung trực tiếp và podcast trên YouTube bằng ngôn ngữ của tôi</string>
+</resources>

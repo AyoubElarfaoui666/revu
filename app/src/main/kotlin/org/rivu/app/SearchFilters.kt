@@ -60,3 +60,15 @@ fun refineSearchResults(items: List<Video>, filters: SearchRefinements, nowMilli
         SearchOrder.NEWEST -> matching.sortedWith(compareBy<Video> { it.kind != ItemKind.VIDEO || it.uploadedAt <= 0 }.thenByDescending { if (it.kind == ItemKind.VIDEO) it.uploadedAt else 0L })
     }
 }
+
+/** Keep recent matches available offline without burying fresh completions. */
+internal fun searchSuggestions(query: String, history: List<String>, remote: List<String>): List<Pair<String, Boolean>> {
+    val term = query.trim()
+    val recent = history.filter { it.contains(term, ignoreCase = true) }
+        .sortedByDescending { it.startsWith(term, ignoreCase = true) }
+        .map { it to true }
+    val fresh = if (term.isEmpty()) emptyList() else remote.map(String::trim)
+        .filter { it.isNotEmpty() && recent.none { (text, _) -> text.equals(it, ignoreCase = true) } }
+        .map { it to false }
+    return (recent.take(3) + fresh + recent.drop(3)).distinctBy { it.first.trim().lowercase() }
+}

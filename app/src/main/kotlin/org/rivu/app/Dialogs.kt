@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
     AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = {
         OutlinedTextField(value, { value = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (value.isNotBlank()) submit(value) }))
-    }, confirmButton = { TextButton({ submit(value) }, enabled = value.isNotBlank()) { Text(action) } }, dismissButton = { TextButton(dismiss) { Text("Cancel") } })
+    }, confirmButton = { TextButton({ submit(value) }, enabled = value.isNotBlank()) { Text(action) } }, dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } })
 }
 @Composable fun ChoiceDialog(title: String, options: List<String>, selected: String, dismiss: () -> Unit, choose: (String) -> Unit) {
     AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = {
@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
                 RadioButton(label == selected, null); Text(label, Modifier.padding(start = 8.dp))
             }
         } }
-    }, confirmButton = { TextButton(dismiss) { Text("Close") } })
+    }, confirmButton = { TextButton(dismiss) { Text(stringResource(R.string.close_action)) } })
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun ContentSheet(title: String, dismiss: () -> Unit, scrollResetKey: Any? = null, content: @Composable ColumnScope.() -> Unit) {
@@ -52,35 +52,71 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun VideoMenu(vm: RivuViewModel, video: Video) {
     val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = { vm.menuVideo = null }) {
+    fun closeMenu() {
+        vm.menuVideo = null
+        vm.menuDownloadEntry = null
+    }
+    ModalBottomSheet(onDismissRequest = ::closeMenu) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Text(video.title, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2)
-        if (video.kind == ItemKind.VIDEO) {
+            Text(video.title, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2)
             val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
-            val isSaved = remember(vm.library.saved, videoId) { vm.library.saved.any { canonicalVideoUrl(it.url) == videoId } }
-            LibraryRow(if (isSaved) "Remove from Watch later" else "Save to Watch later", icon = Icons.Outlined.Schedule) { vm.toggleSave(video); vm.menuVideo = null }
-            LibraryRow("Save to playlist", icon = Icons.AutoMirrored.Outlined.PlaylistAdd) { vm.menuVideo = null; vm.playlistVideo = video }
-            LibraryRow(stringResource(R.string.why_video),icon=Icons.Outlined.Info){vm.why(video);vm.menuVideo=null}
-            if(!vm.library.prefs.privateMode) {
-                if(vm.library.prefs.learning) LibraryRow(stringResource(R.string.more_similar),icon=Icons.Outlined.ThumbUp){vm.feedback(video,"more");vm.menuVideo=null}
-                LibraryRow(stringResource(R.string.negative_rec),icon=Icons.Outlined.RemoveCircleOutline){vm.feedback(video,"negative");vm.menuVideo=null}
-                LibraryRow(stringResource(R.string.dislike_rec),icon=Icons.Outlined.RemoveCircleOutline){vm.feedback(video,"negative");vm.menuVideo=null}
-                if(channelId(video.authorUrl)!=null) LibraryRow("Don’t recommend this channel",icon=Icons.Outlined.RemoveCircleOutline){vm.feedback(video,"mute");vm.menuVideo=null}
-                if(video.authorUrl.isNotBlank() || video.author.isNotBlank()) LibraryRow("Block channel everywhere",icon=Icons.Outlined.AccountCircle){vm.feedback(video,"block");vm.menuVideo=null}
-                LibraryRow(stringResource(R.string.remove_rec),icon=Icons.Outlined.RemoveCircleOutline){vm.feedback(video,"hide");vm.menuVideo=null}
+            if (vm.route.kind == RouteKind.DOWNLOADS) {
+                val downloadEntry = vm.menuDownloadEntry ?: vm.library.downloads.firstOrNull { canonicalVideoUrl(it.video.url) == videoId }
+                if (downloadEntry != null) {
+                    val isActive = downloadEntry.state in setOf(DownloadState.QUEUED, DownloadState.DOWNLOADING, DownloadState.MUXING)
+                    LibraryRow(
+                        title = if (isActive) "Cancel download" else "Remove from Downloads",
+                        icon = Icons.Outlined.RemoveCircleOutline,
+                    ) {
+                        vm.removeDownload(downloadEntry)
+                        closeMenu()
+                    }
+                    if (downloadEntry.state == DownloadState.COMPLETED && downloadEntry.fileUri.isNotBlank()) {
+                        LibraryRow("Open with", icon = Icons.Outlined.PlayArrow) {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW)
+                                        .setDataAndType(
+                                            android.net.Uri.parse(downloadEntry.fileUri),
+                                            downloadEntry.mime.ifBlank { if (downloadEntry.isAudioOnly) "audio/*" else "video/*" },
+                                        )
+                                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                                )
+                            }.onFailure { vm.notice = "Saved in Downloads/Rivu." }
+                            closeMenu()
+                        }
+                    }
+                }
             }
-            LibraryRow("Download", icon = Icons.Outlined.Download) { vm.menuVideo = null; vm.prepareDownload(video) }
-        }
-        if (video.authorUrl.isNotBlank()) LibraryRow("Go to channel", icon = Icons.Outlined.AccountCircle) { vm.menuVideo = null; vm.openChannel(video.authorUrl, video.author) }
-        LibraryRow("Share", icon = Icons.AutoMirrored.Outlined.Reply) { shareVideo(context, video); vm.menuVideo = null }
-        if (vm.route.kind == RouteKind.LOCAL_PLAYLIST) {
-            val items = vm.library.playlists.firstOrNull { it.id == vm.route.value }?.videos.orEmpty()
-            val index = items.indexOfFirst { canonicalVideoUrl(it.url) == canonicalVideoUrl(video.url) }
-            if (index > 0) LibraryRow("Move up", icon = Icons.Outlined.KeyboardArrowUp) { vm.movePlaylistVideo(video, -1); vm.menuVideo = null }
-            if (index >= 0 && index < items.lastIndex) LibraryRow("Move down", icon = Icons.Outlined.KeyboardArrowDown) { vm.movePlaylistVideo(video, 1); vm.menuVideo = null }
-        }
-        if (vm.route.kind in setOf(RouteKind.HISTORY, RouteKind.LIKED, RouteKind.LOCAL_PLAYLIST)) LibraryRow("Remove from this list", icon = Icons.Outlined.RemoveCircleOutline) { vm.removeLocal(video); vm.menuVideo = null }
-        Spacer(Modifier.height(16.dp))
+            if (video.kind == ItemKind.VIDEO) {
+                val isSaved = videoId in vm.savedIdSet
+                LibraryRow(if (isSaved) "Remove from Watch later" else "Save to Watch later", icon = Icons.Outlined.Schedule) { vm.toggleSave(video); closeMenu() }
+                LibraryRow(stringResource(R.string.save_playlist), icon = Icons.AutoMirrored.Outlined.PlaylistAdd) { closeMenu(); vm.playlistVideo = video }
+                if (vm.route.kind in setOf(RouteKind.HISTORY, RouteKind.LIKED, RouteKind.LOCAL_PLAYLIST)) {
+                    LibraryRow("Remove from this list", icon = Icons.Outlined.RemoveCircleOutline) { vm.removeLocal(video); closeMenu() }
+                }
+                if (vm.route.kind != RouteKind.DOWNLOADS) {
+                    LibraryRow(stringResource(R.string.why_video), icon = Icons.Outlined.Info) { vm.why(video); closeMenu() }
+                    if (!vm.library.prefs.privateMode) {
+                        if (vm.library.prefs.learning) LibraryRow(stringResource(R.string.more_similar), icon = Icons.Outlined.ThumbUp) { vm.feedback(video, "more"); closeMenu() }
+                        LibraryRow(stringResource(R.string.negative_rec), icon = Icons.Outlined.RemoveCircleOutline) { vm.feedback(video, "negative"); closeMenu() }
+                        LibraryRow(stringResource(R.string.dislike_rec), icon = Icons.Outlined.RemoveCircleOutline) { vm.feedback(video, "negative"); closeMenu() }
+                        if (channelId(video.authorUrl) != null) LibraryRow("Don’t recommend this channel", icon = Icons.Outlined.RemoveCircleOutline) { vm.feedback(video, "mute"); closeMenu() }
+                        if (video.authorUrl.isNotBlank() || video.author.isNotBlank()) LibraryRow("Block channel everywhere", icon = Icons.Outlined.AccountCircle) { vm.feedback(video, "block"); closeMenu() }
+                        LibraryRow(stringResource(R.string.remove_rec), icon = Icons.Outlined.RemoveCircleOutline) { vm.feedback(video, "hide"); closeMenu() }
+                    }
+                }
+                LibraryRow(stringResource(R.string.download_action), icon = Icons.Outlined.Download) { closeMenu(); vm.prepareDownload(video) }
+            }
+            if (video.authorUrl.isNotBlank()) LibraryRow("Go to channel", icon = Icons.Outlined.AccountCircle) { closeMenu(); vm.openChannel(video.authorUrl, video.author) }
+            LibraryRow(stringResource(R.string.share_action), icon = Icons.AutoMirrored.Outlined.Reply) { shareVideo(context, video); closeMenu() }
+            if (vm.route.kind == RouteKind.LOCAL_PLAYLIST) {
+                val items = vm.library.playlists.firstOrNull { it.id == vm.route.value }?.videos.orEmpty()
+                val index = items.indexOfFirst { canonicalVideoUrl(it.url) == videoId }
+                if (index > 0) LibraryRow("Move up", icon = Icons.Outlined.KeyboardArrowUp) { vm.movePlaylistVideo(video, -1); closeMenu() }
+                if (index >= 0 && index < items.lastIndex) LibraryRow("Move down", icon = Icons.Outlined.KeyboardArrowDown) { vm.movePlaylistVideo(video, 1); closeMenu() }
+            }
+            Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
     }
 }
@@ -88,13 +124,13 @@ import androidx.compose.ui.unit.dp
 @Composable fun PlaylistPicker(vm: RivuViewModel, video: Video) {
     var create by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = { vm.playlistVideo = null }) {
-        Text("Save to playlist", Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.save_playlist), Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
         LazyColumn {
-            item(key = "new-playlist", contentType = "action") { LibraryRow("New playlist", icon = Icons.Outlined.Add) { create = true } }
+            item(key = "new-playlist", contentType = "action") { LibraryRow(stringResource(R.string.new_playlist), icon = Icons.Outlined.Add) { create = true } }
             item(key = "watch-later", contentType = "playlist") {
                 val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
-                val saved = vm.library.saved.any { canonicalVideoUrl(it.url) == videoId }
-                PlaylistChoice("Watch later", saved) { vm.toggleSave(video) }
+                val saved = videoId in vm.savedIdSet
+                PlaylistChoice(stringResource(R.string.later), saved) { vm.toggleSave(video) }
             }
             items(vm.library.playlists, key = { it.id }, contentType = { "playlist" }) { p ->
                 val videoId = remember(video.url) { canonicalVideoUrl(video.url) }
@@ -102,9 +138,9 @@ import androidx.compose.ui.unit.dp
                 PlaylistChoice(p.name, included) { vm.setPlaylistMembership(p.id, video, it) }
             }
         }
-        TextButton({ vm.playlistVideo = null }, Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 16.dp)) { Text("Done") }
+        TextButton({ vm.playlistVideo = null }, Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 16.dp)) { Text(stringResource(R.string.done)) }
     }
-    if (create) TextEntryDialog("New playlist", "Playlist name", "Create", { create = false }) { vm.addPlaylist(it, video); create = false }
+    if (create) TextEntryDialog(stringResource(R.string.new_playlist), "Playlist name", "Create", { create = false }) { vm.addPlaylist(it, video); create = false }
 }
 @Composable private fun PlaylistChoice(label: String, selected: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value = selected, role = Role.Checkbox, onValueChange = onChange)
@@ -115,13 +151,67 @@ import androidx.compose.ui.unit.dp
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun DownloadPicker(vm: RivuViewModel, options: List<DownloadOption>) {
-    ModalBottomSheet(onDismissRequest = { vm.downloadOptions = null; vm.downloadVideo = null }) {
-        Text("Download", Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
-        if (options.isEmpty()) Text("No downloadable video or audio file is available for this video. Adaptive streams can still be played in Rivu.", Modifier.padding(20.dp))
-        else LazyColumn { items(options, key = { it.url }, contentType = { "download" }) { option ->
-            LibraryRow(option.label, "Save to Downloads/Rivu", Icons.Outlined.Download) { vm.download(option) }
-        } }
-        Spacer(Modifier.height(16.dp))
+    val videoOptions = remember(options) { options.filterNot { it.isAudioOnly } }
+    val audioOptions = remember(options) { options.filter { it.isAudioOnly } }
+    var selectedTab by remember(options) { mutableStateOf(if (videoOptions.isNotEmpty()) "Video" else "Audio") }
+    val activeOptions = if (selectedTab == "Video") videoOptions else audioOptions
+    ModalBottomSheet(
+        onDismissRequest = { vm.downloadOptions = null; vm.downloadVideo = null },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            Text(stringResource(R.string.download_action), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            vm.downloadVideo?.let { target ->
+                Text(
+                    target.title,
+                    Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+            if (options.isEmpty()) {
+                Text(
+                    "No downloadable video or audio stream is available for this video.",
+                    Modifier.padding(20.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (videoOptions.isNotEmpty()) {
+                        FilterChip(
+                            selected = selectedTab == "Video",
+                            onClick = { selectedTab = "Video" },
+                            label = { Text("Video (${videoOptions.size})") },
+                            leadingIcon = { Icon(Icons.Outlined.HighQuality, null, Modifier.size(18.dp)) },
+                        )
+                    }
+                    if (audioOptions.isNotEmpty()) {
+                        FilterChip(
+                            selected = selectedTab == "Audio",
+                            onClick = { selectedTab = "Audio" },
+                            label = { Text("Audio (${audioOptions.size})") },
+                            leadingIcon = { Icon(RivuIcons.Headphones, null, Modifier.size(18.dp)) },
+                        )
+                    }
+                }
+                HorizontalDivider()
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                    items(activeOptions, key = { it.id }, contentType = { "download-option" }) { option ->
+                        LibraryRow(
+                            title = option.label,
+                            subtitle = option.detail,
+                            icon = if (option.isAudioOnly) RivuIcons.Headphones else Icons.Outlined.Download,
+                        ) { vm.download(option) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,7 +219,7 @@ import androidx.compose.ui.unit.dp
     val state = vm.comments
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Comments", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.comments_action), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             IconAction("Close comments", Icons.Outlined.Close, onClick = dismiss)
         }
         Text("Read-only · Posting comments requires YouTube", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

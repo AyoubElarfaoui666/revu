@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">சுயவிவரத்தை ஏற்றுமதி செய்</string>
+    <string name="profile_export_detail">நூலகம், தேடல்கள், பார்த்த இடம், அமைப்புகள் மற்றும் கற்ற விருப்பங்கள்</string>
+    <string name="profile_restore">சுயவிவரத்தை மீட்டமை</string>
+    <string name="profile_restore_detail">மாற்றுவதற்கு முன் Rivu JSON கோப்பைச் சரிபார்க்கவும்</string>
+    <string name="profile_subs">சந்தாக்களை மட்டும் இறக்குமதி செய்</string>
+    <string name="profile_subs_detail">சுயவிவரத்தை மாற்றாமல் NewPipe அல்லது Rivu சேனல்களைச் சேர்</string>
+    <string name="profile_warning">மறையாக்கம் செய்யாத இந்த JSON கோப்பில் தேடல்கள், வரலாறு, கருத்துகள் மற்றும் AI விருப்பங்கள் உள்ளன. பாதுகாப்பாக வைக்கவும். பதிவிறக்கங்களும் AI மாதிரிகளும் இச்சாதனத்தில் இருக்கும்.</string>
+    <string name="profile_replace">சுயவிவரத்தை மாற்றவா?</string>
+    <string name="profile_counts">சந்தாக்கள் %1$d · பார்த்தவை %2$d\nபிடித்தவை %3$d · சேமித்தவை %4$d · பட்டியல்கள் %5$d\nசமிக்ஞைகள் %6$d · இடங்கள் %7$d</string>
+    <string name="profile_replace_detail">நூலகம், வரலாறு, தேடல்கள், அமைப்புகள் மற்றும் கற்ற விருப்பங்கள் மாறும். நகல் வேண்டுமானால் முதலில் ஏற்றுமதி செய்யவும். உள்ளூர் பதிவிறக்கங்கள் இருக்கும். தேவைப்பட்டால் மற்ற ஊடகங்களையும் AI மாதிரிகளையும் மீண்டும் பதிவிறக்கவும்.</string>
+    <string name="profile_legacy">பழைய கோப்பு. பார்த்த இடங்களும் ஸ்மார்ட் தேடல் அமைப்புகளும் மீட்டமைக்கப்படும்.</string>
+    <string name="profile_background">கோப்பில் இயங்கிய பின்னணித் தேடலையும் அறிவிப்புகளையும் மீண்டும் இயக்கு</string>
+    <string name="profile_confirm">சுயவிவரத்தை மாற்று</string>
+    <string name="profile_exported">ஏற்றுமதி முடிந்தது</string>
+    <string name="profile_restored">சுயவிவரம் மீட்கப்பட்டது</string>
+    <string name="profile_export_error">ஏற்றுமதி தோல்வி. இடத்தையும் 16 MB வரம்பையும் சரிபார்க்கவும்.</string>
+    <string name="profile_restore_error">சேமிக்க முடியவில்லை. இடத்தைச் சரிபார்க்கவும்.</string>
+    <string name="profile_invalid">16 MB வரையிலான சரியான Rivu JSON கோப்பைத் தேர்வுசெய்க. மாற்றம் இல்லை.</string>
+    <string name="profile_partial">நூலகம் மீட்கப்பட்டது. பின்னணி மற்றும் AI அமைப்புகளைச் சரிபார்க்கவும்.</string>
+    <string name="resume_watching">தொடர்ந்து பார்</string>
+    <string name="time_left">மீதம் %1$s</string>
+    <string name="dismiss_resume">தொடர்ந்து பார் பகுதியை மறை</string>
+    <string name="local_library">இச்சாதனத்தின் நூலகம்</string>
+    <string name="transferred_download">வேறு சாதனத்திலிருந்து · பதிவிறக்கத் தட்டவும்</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">अ‍ॅपची भाषा</string>
+    <string name="subscribe_action">सदस्य व्हा</string>
+    <string name="subscribed_action">सदस्य आहात</string>
+    <string name="share_action">शेअर करा</string>
+    <string name="download_action">डाउनलोड</string>
+    <string name="save_action">जतन करा</string>
+    <string name="saved_action">जतन केले</string>
+    <string name="playlist_action">प्लेलिस्ट</string>
+    <string name="comments_action">टिप्पण्या</string>
+    <string name="up_next">पुढील व्हिडिओ</string>
+    <string name="new_playlist">नवीन प्लेलिस्ट</string>
+    <string name="close_action">बंद करा</string>
+    <string name="like_action">आवडले</string>
+    <string name="liked_local">डिव्हाइसवर आवडले</string>
+    <string name="view_all">सर्व पहा</string>
+    <string name="external_action">दुसऱ्या अ‍ॅपमध्ये उघडा</string>
+    <string name="save_playlist">प्लेलिस्टमध्ये जतन करा</string>
+</resources>

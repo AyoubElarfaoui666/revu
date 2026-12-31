@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">لغة التطبيق</string>
+    <string name="subscribe_action">اشتراك</string>
+    <string name="subscribed_action">مشترك</string>
+    <string name="share_action">مشاركة</string>
+    <string name="download_action">تنزيل</string>
+    <string name="save_action">حفظ</string>
+    <string name="saved_action">محفوظ</string>
+    <string name="playlist_action">قائمة تشغيل</string>
+    <string name="comments_action">التعليقات</string>
+    <string name="up_next">التالي</string>
+    <string name="new_playlist">قائمة تشغيل جديدة</string>
+    <string name="close_action">إغلاق</string>
+    <string name="like_action">إعجاب</string>
+    <string name="liked_local">أعجبني على الجهاز</string>
+    <string name="view_all">عرض الكل</string>
+    <string name="external_action">فتح في تطبيق آخر</string>
+    <string name="save_playlist">حفظ في قائمة تشغيل</string>
+</resources>

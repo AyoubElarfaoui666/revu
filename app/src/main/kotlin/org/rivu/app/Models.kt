@@ -35,6 +35,7 @@ enum class DestinationId {
     SAVED,
     LIKED,
     DOWNLOADS,
+    TOP_SONGS,
     SETTINGS,
 }
 
@@ -61,6 +62,7 @@ fun DestinationId.agePolicy(): AgePolicy = when (this) {
     DestinationId.SAVED,
     DestinationId.LIKED,
     DestinationId.DOWNLOADS,
+    DestinationId.TOP_SONGS,
     DestinationId.SETTINGS -> AgePolicy.UNRESTRICTED
 }
 
@@ -84,6 +86,7 @@ internal fun defaultDestination(kind: RouteKind, value: String): DestinationId =
     RouteKind.SAVED -> DestinationId.SAVED
     RouteKind.LIKED -> DestinationId.LIKED
     RouteKind.DOWNLOADS -> DestinationId.DOWNLOADS
+    RouteKind.TOP_SONGS -> DestinationId.TOP_SONGS
     RouteKind.SETTINGS -> DestinationId.SETTINGS
 }
 
@@ -92,17 +95,26 @@ fun Route.isMusicDestination(): Boolean = destination == DestinationId.MUSIC
 fun Route.isPodcastsDestination(): Boolean = destination == DestinationId.PODCASTS
 data class Subscription(val url: String, val name: String, val avatar: String)
 data class SavedPlaylist(val id: String, val name: String, val videos: List<Video>)
-data class DownloadEntry(val id: Long, val video: Video)
+enum class DownloadState { QUEUED, DOWNLOADING, MUXING, COMPLETED, FAILED, LEGACY, TRANSFERRED }
+data class DownloadEntry(
+    val id: Long,
+    val video: Video,
+    val label: String = "",
+    val mime: String = "",
+    val fileUri: String = "",
+    val isAudioOnly: Boolean = false,
+    val state: DownloadState = DownloadState.LEGACY,
+)
 data class LibraryData(
     val history: List<Video> = emptyList(), val saved: List<Video> = emptyList(),
     val liked: List<Video> = emptyList(), val subscriptions: List<Subscription> = emptyList(),
     val playlists: List<SavedPlaylist> = emptyList(), val downloads: List<DownloadEntry> = emptyList(),
-    val searches: List<String> = emptyList(), val theme: String = "system", val country: String = "MA",
+    val searches: List<String> = emptyList(), val theme: String = "system", val country: String = validRegion(""),
     val autoplay: Boolean = false, val signals: List<ViewSignal> = emptyList(),
     val feedPreview: FeedPreviewMode = FeedPreviewMode.UNMETERED,
     val prefs: Preferences = Preferences(), val custom:List<UserFeed> = emptyList(),
 )
-enum class RouteKind { HOME, SEARCH, SHORTS, SUBSCRIPTIONS, LIBRARY, HISTORY, SAVED, LIKED, DOWNLOADS, CHANNEL, PLAYLIST, LOCAL_PLAYLIST, SETTINGS }
+enum class RouteKind { HOME, SEARCH, SHORTS, SUBSCRIPTIONS, LIBRARY, HISTORY, SAVED, LIKED, DOWNLOADS, TOP_SONGS, CHANNEL, PLAYLIST, LOCAL_PLAYLIST, SETTINGS }
 data class Route(
     val kind: RouteKind,
     val value: String = "",
@@ -124,6 +136,7 @@ data class Route(
         fun live() = Route(RouteKind.HOME, BUILTIN_LIVE_VALUE, "Live", "videos", DestinationId.LIVE)
         fun podcasts() = Route(RouteKind.HOME, BUILTIN_PODCASTS_VALUE, "Podcasts", "videos", DestinationId.PODCASTS)
         fun upNext() = Route(RouteKind.HOME, BUILTIN_UP_NEXT_VALUE, "Up Next", "videos", DestinationId.UP_NEXT)
+        fun topSongs() = Route(RouteKind.TOP_SONGS, "", "Your Top Songs", "videos", DestinationId.TOP_SONGS)
     }
 }
 data class FeedState(

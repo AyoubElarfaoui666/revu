@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">Язык приложения</string>
+    <string name="subscribe_action">Подписаться</string>
+    <string name="subscribed_action">Вы подписаны</string>
+    <string name="share_action">Поделиться</string>
+    <string name="download_action">Скачать</string>
+    <string name="save_action">Сохранить</string>
+    <string name="saved_action">Сохранено</string>
+    <string name="playlist_action">Плейлист</string>
+    <string name="comments_action">Комментарии</string>
+    <string name="up_next">Далее</string>
+    <string name="new_playlist">Новый плейлист</string>
+    <string name="close_action">Закрыть</string>
+    <string name="like_action">Нравится</string>
+    <string name="liked_local">Отмечено на устройстве</string>
+    <string name="view_all">Показать все</string>
+    <string name="external_action">Открыть в другом приложении</string>
+    <string name="save_playlist">Сохранить в плейлист</string>
+</resources>

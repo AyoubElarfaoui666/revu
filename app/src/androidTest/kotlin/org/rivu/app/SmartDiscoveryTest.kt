@@ -45,7 +45,7 @@ class SmartDiscoveryTest {
             service.configure(DiscoveryOptions(),data)
             service.run(true)
             assertEquals(before,calls())
-            service.configure(DiscoveryOptions(enabled=true),data)
+            service.configure(DiscoveryOptions(enabled=true, publicFeeds=true, approvedTopics=setOf("Astronomy")),data)
             service.schedule(data)
             withTimeout(90000) {
                 while(service.last.value==0L || work.getWorkInfosForUniqueWork("rivu.discovery").get().any{it.state==androidx.work.WorkInfo.State.RUNNING}) {

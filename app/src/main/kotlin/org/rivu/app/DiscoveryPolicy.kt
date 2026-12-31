@@ -20,8 +20,8 @@ internal object SystemDiscoveryClock : DiscoveryClock {
 
 /** Single engineering policy object with adjustable Section 8.B defaults. */
 internal data class DiscoveryPolicyConfig(
-    val defaultIntervalHours: Int = 3,
-    val allowedIntervalsHours: List<Int> = listOf(3, 6, 12, 0),
+    val defaultIntervalHours: Int = 1,
+    val allowedIntervalsHours: List<Int> = listOf(1, 3, 6, 12, 0),
     val newChannelEvalHours: Int = 12,
     val deepMaintenanceHours: Int = 24,
     val inactivitySlowdownHours: Int = 48,
@@ -57,7 +57,8 @@ internal data class DiscoveryOptions(
     val refreshSubscriptions: Boolean = true,
     val searchTopics: Boolean = true,
     val discoverCreators: Boolean = true,
-    val intervalHours: Int = 3,
+    val intervalHours: Int = 1,
+    val publicFeeds: Boolean = false,
     val quietEnabled: Boolean = false,
     val quietStartMinutes: Int = 22 * 60,
     val quietEndMinutes: Int = 7 * 60,
@@ -169,7 +170,9 @@ internal fun evaluateDiscoveryGate(
     if (!manual && options.intervalHours <= 0) {
         return DiscoveryGateResult(false, "Manual refresh only")
     }
-    if (!manual && lastUserActiveMs > 0L && nowMs - lastUserActiveMs >= config.inactivitySuspendHours * HOUR) {
+    // Explicit public feed refresh continues at the reduced daily rate even
+    // after a week away. Preserve the previous stop for existing setups.
+    if (!manual && !options.publicFeeds && lastUserActiveMs > 0L && nowMs - lastUserActiveMs >= config.inactivitySuspendHours * HOUR) {
         return DiscoveryGateResult(false, "Suspended after 7 days of inactivity")
     }
     if (nowMs < backoffUntilMs) {
@@ -318,8 +321,9 @@ internal object DiscoveryTopics {
     private val emailOrUrl = Regex("""(?i)@|https?://|\b\d{5,}\b""")
 
     fun sanitizeOutboundPhrase(raw: String): String? {
+        if (emailOrUrl.containsMatchIn(raw)) return null
         val clean = raw.trim().replace(Regex("\\s+"), " ").take(64)
-        if (clean.length < 2 || emailOrUrl.containsMatchIn(clean)) return null
+        if (clean.length < 2) return null
         if (normalizeName(clean) in setOf("best", "popular", "popular videos", "funniest ever")) return null
         return clean
     }
@@ -376,11 +380,11 @@ internal object DiscoveryTopics {
         val expanded = expand(topic)
         val hasNative = expanded.any { it in '\u0600'..'\u06FF' }
         return expanded + when (language) {
-            "ar", "ary" -> if (hasNative) "" else " بالعربية"
+            "ar" -> if (hasNative) "" else " بالعربية"
             "de" -> " auf Deutsch"
             "fr" -> " en français"
             "en" -> " in English"
-            else -> if (expanded.contains(' ')) "" else " videos"
+            else -> discoveryLanguages[language]?.let { " " + it.hint } ?: if (expanded.contains(' ')) "" else " videos"
         }
     }
 
@@ -395,10 +399,10 @@ internal object DiscoveryTopics {
         config: DiscoveryPolicyConfig = DiscoveryPolicyConfig(),
     ): List<PlannedSource> {
         val profile = data.profile()
-        if (!profile.prefs.enabled || profile.prefs.privateMode) return emptyList()
+        if (!options.enabled || !profile.prefs.enabled || profile.prefs.privateMode) return emptyList()
         val excludedLower = options.excluded.mapTo(hashSetOf(), ::normalizeName)
         val excludedChIds = (options.excludedChannels + profile.prefs.blocked).mapNotNull { channelId(it) ?: it.takeIf(String::isNotBlank) }.toSet()
-        val langs = profile.prefs.languages.rotateBy(slot)
+        val langs = profile.discoveryCodes().rotateBy(slot)
         val sources = mutableListOf<PlannedSource>()
 
         // 1. Approved outbound topic searches (only if topic search is enabled and terms were explicitly approved)
@@ -427,7 +431,7 @@ internal object DiscoveryTopics {
 
         // 3. Enabled subscribed channel sources (and unfamiliar/watched channels only if discoverCreators is on)
         if (options.refreshSubscriptions) {
-            val subUrls = data.subscriptions
+            val subUrls = RecommendationEngine.subscriptionOrder(data, slot)
                 .map { canonicalChannelUrl(it.url) }
                 .filter { it.startsWith("https://www.youtube.com/") }
                 .filter { url -> val cid = channelId(url); url !in excludedChIds && (cid == null || cid !in excludedChIds) }
@@ -443,6 +447,33 @@ internal object DiscoveryTopics {
             }
         }
 
+        // No free-form history, track names or inferred topics leave the device here.
+        // Rotate through localized public searches within the same network budget.
+        val language = langs.firstOrNull()?.let(discoveryLanguages::getValue)
+        if (options.publicFeeds && language != null) {
+            val approved = sources.firstOrNull { !it.isChannel && !it.isCustomFeed }?.label
+            // Alternate broad search with an approved subject, so narrower searches
+            // always have a broad fallback on the next refresh.
+            val prefix = if (approved != null && slot % 2L == 1L) expand(approved) + " " else ""
+            val public = buildList {
+                if (sources.none { !it.isChannel }) add(language.topics.rotateBy(slot).first() to Route.home())
+                add(language.songs to Route.music())
+                add(language.podcast to Route.podcasts())
+                add(language.live to Route.live())
+            }.filterNot { (term, _) -> normalizeName(term) in excludedLower }
+            // Keep the first approved query ahead of public exploration, then share remaining slots.
+            val searches = sources.filterNot { it.isChannel }
+            val budget = config.maxTopicLookupsPerRun + 1
+            val general = public.rotateBy(slot).mapNotNull { (base, route) ->
+                val term = if (route.isPodcastsDestination() || route.isLiveDiscovery()) prefix + base else base
+                if (normalizeName(term) in excludedLower) return@mapNotNull null
+                val search = if (route.isLiveDiscovery()) route.copy(value = term)
+                    else Route(RouteKind.SEARCH, term, filter = "videos")
+                PlannedSource(search, "public:${route.destination}:${normalizeName(term)}", term)
+            }
+            return ((searches.take(1) + general + searches.drop(1)).distinctBy { it.route.value }
+                .take(budget) + sources.filter { it.isChannel })
+        }
         return sources
     }
 }

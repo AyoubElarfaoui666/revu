@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">অ্যাপের ভাষা</string>
+    <string name="subscribe_action">সাবস্ক্রাইব করুন</string>
+    <string name="subscribed_action">সাবস্ক্রাইব করা হয়েছে</string>
+    <string name="share_action">শেয়ার</string>
+    <string name="download_action">ডাউনলোড</string>
+    <string name="save_action">সংরক্ষণ</string>
+    <string name="saved_action">সংরক্ষিত</string>
+    <string name="playlist_action">প্লেলিস্ট</string>
+    <string name="comments_action">মন্তব্য</string>
+    <string name="up_next">এর পরে</string>
+    <string name="new_playlist">নতুন প্লেলিস্ট</string>
+    <string name="close_action">বন্ধ করুন</string>
+    <string name="like_action">পছন্দ</string>
+    <string name="liked_local">ডিভাইসে পছন্দ করা হয়েছে</string>
+    <string name="view_all">সব দেখুন</string>
+    <string name="external_action">অন্য অ্যাপে খুলুন</string>
+    <string name="save_playlist">প্লেলিস্টে রাখুন</string>
+</resources>

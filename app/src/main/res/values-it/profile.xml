@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">Esporta profilo</string>
+    <string name="profile_export_detail">Raccolta, ricerche, avanzamento, impostazioni e preferenze apprese</string>
+    <string name="profile_restore">Ripristina profilo</string>
+    <string name="profile_restore_detail">Controlla il JSON di Rivu prima di sostituire il profilo</string>
+    <string name="profile_subs">Importa solo iscrizioni</string>
+    <string name="profile_subs_detail">Aggiungi canali da NewPipe o Rivu senza sostituire il profilo</string>
+    <string name="profile_warning">Questo JSON non cifrato contiene ricerche, cronologia, feedback e preferenze IA. Conservalo in privato. File multimediali e modelli IA restano sul dispositivo.</string>
+    <string name="profile_replace">Sostituire il profilo?</string>
+    <string name="profile_counts">Iscrizioni %1$d · Visti %2$d\nMi piace %3$d · Salvati %4$d · Playlist %5$d\nSegnali %6$d · Posizioni %7$d</string>
+    <string name="profile_replace_detail">Raccolta, cronologia, ricerche, impostazioni e preferenze apprese saranno sostituite. Esporta prima il profilo per conservarlo. I download locali restano. Scarica di nuovo gli altri file e modelli IA se necessario.</string>
+    <string name="profile_legacy">File precedente. Posizioni e impostazioni di scoperta intelligente saranno azzerate.</string>
+    <string name="profile_background">Riattiva la scoperta in background e gli avvisi attivi nel file</string>
+    <string name="profile_confirm">Sostituisci profilo</string>
+    <string name="profile_exported">Profilo esportato</string>
+    <string name="profile_restored">Profilo ripristinato</string>
+    <string name="profile_export_error">Esportazione non riuscita. Verifica lo spazio e il limite di 16 MB.</string>
+    <string name="profile_restore_error">Impossibile salvare. Verifica lo spazio.</string>
+    <string name="profile_invalid">Scegli un JSON Rivu valido fino a 16 MB. Nessuna modifica.</string>
+    <string name="profile_partial">Raccolta ripristinata. Controlla IA e attività in background.</string>
+    <string name="resume_watching">Continua a guardare</string>
+    <string name="time_left">Restano %1$s</string>
+    <string name="dismiss_resume">Nascondi Continua a guardare</string>
+    <string name="local_library">La tua raccolta su questo dispositivo</string>
+    <string name="transferred_download">Da un altro dispositivo · Tocca per scaricare</string>
+</resources>

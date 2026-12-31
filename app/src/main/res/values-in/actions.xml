@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">Bahasa aplikasi</string>
+    <string name="subscribe_action">Berlangganan</string>
+    <string name="subscribed_action">Sudah berlangganan</string>
+    <string name="share_action">Bagikan</string>
+    <string name="download_action">Unduh</string>
+    <string name="save_action">Simpan</string>
+    <string name="saved_action">Disimpan</string>
+    <string name="playlist_action">Playlist</string>
+    <string name="comments_action">Komentar</string>
+    <string name="up_next">Berikutnya</string>
+    <string name="new_playlist">Playlist baru</string>
+    <string name="close_action">Tutup</string>
+    <string name="like_action">Suka</string>
+    <string name="liked_local">Disukai di perangkat</string>
+    <string name="view_all">Lihat semua</string>
+    <string name="external_action">Buka di aplikasi lain</string>
+    <string name="save_playlist">Simpan ke playlist</string>
+</resources>

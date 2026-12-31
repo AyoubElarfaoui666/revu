@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">یہ ویڈیو کیوں؟</string>
+    <string name="more_similar">ایسی مزید دکھائیں</string>
+    <string name="block_creator">یہ چینل تجویز نہ کریں</string>
+    <string name="remove_rec">تجاویز سے ہٹائیں</string>
+    <string name="negative_rec">دلچسپی نہیں</string>
+    <string name="dislike_rec">ناپسند</string>
+    <string name="add_topic">موضوع شامل کریں</string>
+    <string name="undo_rec">واپس کریں</string>
+    <string name="provider_order">اصل ترتیب</string>
+    <string name="local_order">ذاتی ترتیب</string>
+    <string name="blocked_channels">بلاک کردہ چینلز</string>
+    <string name="learning_pause">پسند سیکھنا روکیں</string>
+    <string name="wifi_only">صرف وائی فائی پر ڈاؤن لوڈ کریں</string>
+</resources>

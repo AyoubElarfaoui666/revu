@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">Bawaan · Cepat dan ringan</string>
+    <string name="lite_info">Belajar di perangkat, hemat baterai dan tanpa unduhan tambahan.</string>
+    <string name="ai_label">Lanjutan · Rekomendasi multibahasa</string>
+    <string name="ai_info">Mengaitkan topik lintas bahasa di perangkat. Unduhan opsional dari Hugging Face.</string>
+    <string name="clear_rec">Hapus cache rekomendasi</string>
+    <string name="reset_rec">Reset profil rekomendasi</string>
+    <string name="how_rec">Durasi tonton, pencarian, suka, simpan dan langganan membantu mengurutkan video di perangkat. YouTube menerima permintaan konten dan pencarian topik. Mode pribadi menghentikan riwayat dan pembelajaran, tetapi menyimpan langganan dan simpanan manual.</string>
+    <string name="get_model">Unduh model AI</string>
+    <string name="delete_model">Hapus model AI</string>
+    <string name="pause_model">Jeda</string>
+    <string name="resume_model">Lanjutkan atau coba lagi</string>
+    <string name="storage_rec">Tersimpan</string>
+    <string name="smart">Penemuan cerdas</string>
+    <string name="smart_privacy">Saat Rivu ditutup, Wi-Fi yang sesuai digunakan untuk meminta topik dan kanal pilihan dari YouTube. Profil dan skor AI tetap di perangkat. Tinjau topik, jeda atau nonaktifkan kapan saja.</string>
+    <string name="smart_enable">Izinkan penemuan latar belakang</string>
+    <string name="smart_wifi">Hanya Wi-Fi terverifikasi tanpa kuota</string>
+    <string name="smart_power">Hanya saat mengisi daya</string>
+    <string name="smart_topics">Topik yang diizinkan dari minat dan aktivitas rutin</string>
+    <string name="smart_budget">Batas permintaan dan data harian</string>
+    <string name="smart_paused">Dijeda oleh setelan privasi</string>
+    <string name="smart_times">Terakhir %1$s · Berikutnya %2$s</string>
+    <string name="smart_refresh">Muat ulang sekarang</string>
+    <string name="smart_new">Tampilkan rekomendasi baru</string>
+    <string name="smart_channel">Mengapa kanal ini?</string>
+    <string name="reset_info">Hapus minat yang dipelajari dan masukan? Blokir, riwayat dan koleksi tetap ada.</string>
+    <string name="smart_public_feeds">Cari video umum, musik, siaran langsung, dan podcast di YouTube dalam bahasa saya</string>
+</resources>

@@ -44,4 +44,5 @@
     <string name="local_order">Ordre personnalisé</string>
     <string name="undo_rec">Annuler</string>
     <string name="reset_info">Effacer intérêts et avis ? Les blocages, la bibliothèque et les historiques seront conservés.</string>
+    <string name="smart_public_feeds">Rechercher sur YouTube des vidéos généralistes, de la musique, des directs et des podcasts dans mes langues</string>
 </resources>

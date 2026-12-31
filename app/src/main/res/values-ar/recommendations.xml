@@ -44,4 +44,5 @@
     <string name="local_order">ترتيب مخصص</string>
     <string name="undo_rec">تراجع</string>
     <string name="reset_info">حذف الاهتمامات والتقييمات؟ سيبقى الحظر والسجل والمكتبة.</string>
+    <string name="smart_public_feeds">البحث في YouTube عن فيديوهات عامة وموسيقى وبث مباشر وبودكاست بلغاتي</string>
 </resources>

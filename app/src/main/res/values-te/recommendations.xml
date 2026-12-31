@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">డిఫాల్ట్ · వేగంగా, తేలికగా</string>
+    <string name="lite_info">పరికరంలో నేర్చుకుంటుంది. తక్కువ బ్యాటరీ, అదనపు డౌన్‌లోడ్ లేదు.</string>
+    <string name="ai_label">అధునాతన · బహుభాషా సూచనలు</string>
+    <string name="ai_info">పరికరంలో వేర్వేరు భాషల అంశాలను కలుపుతుంది. Hugging Face నుండి ఐచ్ఛిక డౌన్‌లోడ్.</string>
+    <string name="clear_rec">సూచనల కాష్ తొలగించండి</string>
+    <string name="reset_rec">సూచనల ప్రొఫైల్ రీసెట్ చేయండి</string>
+    <string name="how_rec">చూసిన సమయం, శోధనలు, ఇష్టాలు, సేవ్ చేసినవి, సభ్యత్వాలు పరికరంలో వరుసను నిర్ణయిస్తాయి. అంశాల శోధనలతో సహా అభ్యర్థనలు YouTube అందుకుంటుంది. ప్రైవేట్ మోడ్ చరిత్ర, అభ్యాసాన్ని ఆపుతుంది. స్వయంగా సేవ్ చేసినవి, సభ్యత్వాలు ఉంటాయి.</string>
+    <string name="get_model">AI మోడల్ డౌన్‌లోడ్</string>
+    <string name="delete_model">AI మోడల్ తొలగించండి</string>
+    <string name="pause_model">పాజ్</string>
+    <string name="resume_model">కొనసాగించండి లేదా మళ్లీ ప్రయత్నించండి</string>
+    <string name="storage_rec">నిల్వ</string>
+    <string name="smart">స్మార్ట్ శోధన</string>
+    <string name="smart_privacy">Rivu మూసినా తగిన Wi-Fi ద్వారా ఎంచుకున్న అంశాలు, ఛానళ్లను YouTube నుండి అభ్యర్థిస్తుంది. ప్రొఫైల్, AI స్కోర్లు పరికరంలోనే ఉంటాయి. అంశాలు చూడవచ్చు, పాజ్ చేయవచ్చు లేదా ఆపవచ్చు.</string>
+    <string name="smart_enable">నేపథ్య శోధన అనుమతించండి</string>
+    <string name="smart_wifi">ధృవీకరించిన అపరిమిత Wi-Fi మాత్రమే</string>
+    <string name="smart_power">ఛార్జింగ్ సమయంలో మాత్రమే</string>
+    <string name="smart_topics">అభిరుచులు, తరచూ చేసే పనుల ఆధారంగా అనుమతించిన అంశాలు</string>
+    <string name="smart_budget">రోజువారీ అభ్యర్థనలు, డేటా పరిమితి</string>
+    <string name="smart_paused">గోప్యత వల్ల ఆగింది</string>
+    <string name="smart_times">గతసారి %1$s · తదుపరి అవకాశం %2$s</string>
+    <string name="smart_refresh">ఇప్పుడే రిఫ్రెష్ చేయండి</string>
+    <string name="smart_new">కొత్త సూచనలు చూపండి</string>
+    <string name="smart_channel">ఈ ఛానల్ ఎందుకు?</string>
+    <string name="reset_info">నేర్చుకున్న అభిరుచులు, అభిప్రాయాలు తొలగించాలా? బ్లాక్‌లు, చరిత్ర, లైబ్రరీ ఉంటాయి.</string>
+    <string name="smart_public_feeds">నా భాషల్లో సాధారణ వీడియోలు, సంగీతం, ప్రత్యక్ష ప్రసారాలు, పాడ్‌కాస్ట్‌ల కోసం YouTubeలో వెతకండి</string>
+</resources>

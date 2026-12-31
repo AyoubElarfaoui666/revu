@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">యాప్ భాష</string>
+    <string name="subscribe_action">సబ్‌స్క్రైబ్ చేయండి</string>
+    <string name="subscribed_action">సబ్‌స్క్రైబ్ చేశారు</string>
+    <string name="share_action">షేర్ చేయండి</string>
+    <string name="download_action">డౌన్‌లోడ్</string>
+    <string name="save_action">సేవ్ చేయండి</string>
+    <string name="saved_action">సేవ్ అయింది</string>
+    <string name="playlist_action">ప్లేలిస్ట్</string>
+    <string name="comments_action">కామెంట్‌లు</string>
+    <string name="up_next">తర్వాతి వీడియో</string>
+    <string name="new_playlist">కొత్త ప్లేలిస్ట్</string>
+    <string name="close_action">మూసివేయండి</string>
+    <string name="like_action">లైక్</string>
+    <string name="liked_local">పరికరంలో లైక్ చేశారు</string>
+    <string name="view_all">అన్నీ చూడండి</string>
+    <string name="external_action">మరో యాప్‌లో తెరవండి</string>
+    <string name="save_playlist">ప్లేలిస్ట్‌లో సేవ్ చేయండి</string>
+</resources>

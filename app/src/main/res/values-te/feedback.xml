@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">ఈ వీడియో ఎందుకు?</string>
+    <string name="more_similar">ఇలాంటివి మరిన్ని చూపించు</string>
+    <string name="block_creator">ఈ ఛానెల్‌ను సిఫార్సు చేయవద్దు</string>
+    <string name="remove_rec">సిఫార్సుల నుండి తీసివేయి</string>
+    <string name="negative_rec">ఆసక్తి లేదు</string>
+    <string name="dislike_rec">నచ్చలేదు</string>
+    <string name="add_topic">అంశాన్ని జోడించు</string>
+    <string name="undo_rec">రద్దు చేయి</string>
+    <string name="provider_order">అసలు క్రమం</string>
+    <string name="local_order">వ్యక్తిగత క్రమం</string>
+    <string name="blocked_channels">బ్లాక్ చేసిన ఛానెల్‌లు</string>
+    <string name="learning_pause">నేర్చుకోవడం ఆపు</string>
+    <string name="wifi_only">వైఫై ద్వారా మాత్రమే డౌన్‌లోడ్ చేయి</string>
+</resources>

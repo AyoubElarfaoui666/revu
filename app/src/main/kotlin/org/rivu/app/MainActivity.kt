@@ -109,13 +109,19 @@ class MainActivity : ComponentActivity() {
         model.discovery.foregroundBrowsing = true
         model.discovery.recordUserActivity()
         model.recheck()
+        model.refreshSubscribedLiveStatus(force = false)
         if (resumeShort && model.selected?.short == true && model.route.kind == RouteKind.SHORTS) PlaybackService.player.value?.play()
         resumeShort = false
     }
     override fun onStop() {
         model.discovery.foregroundBrowsing = false
         model.savePosition()
-        if (model.libraryReady) model.discovery.scheduleAiPreparation(model.library, checkSoon = true)
+        if (model.libraryReady && !isChangingConfigurations) {
+            // Both workers use the same inference engine. Give a due search the
+            // first opportunity, leaving cached-only scoring to its regular job.
+            val searchQueued = model.discovery.scheduleAfterClose(model.library)
+            model.discovery.scheduleAiPreparation(model.library, checkSoon = !searchQueued)
+        }
         if (model.selected?.short == true && !inPip) {
             resumeShort = PlaybackService.player.value?.isPlaying == true
             PlaybackService.player.value?.pause()

@@ -16,6 +16,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,17 +31,93 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
+val LocalLiveChannelKeys = compositionLocalOf<Set<String>> { emptySet() }
+internal val LocalDiscoveryImages = compositionLocalOf<DiscoveryImages?> { null }
+
 @Composable fun IconAction(label: String, icon: ImageVector, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = modifier.size(RivuTokens.Touch)) { Icon(icon, label, Modifier.size(RivuTokens.Icon), tint = tint) }
 }
-@Composable fun Avatar(url: String, name: String, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = RivuTokens.Avatar) {
+@Composable fun Avatar(
+    url: String,
+    name: String,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = RivuTokens.Avatar,
+    isLive: Boolean = false,
+) {
     val preferred = remember(url) { sharperYouTubeAvatar(url) ?: url }
     var source by remember(url, preferred) { mutableStateOf(preferred) }
     var failed by remember(url) { mutableStateOf(false) }
-    Box(modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-        if (source.isNotEmpty() && !failed) AsyncImage(source, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-            onError = { if (source != url) source = url else failed = true })
-        else Text(name.take(1).uppercase(), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (!isLive) {
+        Box(modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            if (source.isNotEmpty() && !failed) AsyncImage(source, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                onError = { if (source != url) source = url else failed = true })
+            else Text(name.take(1).uppercase(), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    val ringWidth = when {
+        size >= 64.dp -> 2.5.dp
+        size >= 48.dp -> 2.dp
+        else -> 1.8.dp
+    }
+    val innerGap = when {
+        size >= 64.dp -> 2.5.dp
+        size >= 48.dp -> 2.dp
+        else -> 1.5.dp
+    }
+    val badgeFontSize = when {
+        size >= 64.dp -> 9.5.sp
+        size >= 48.dp -> 8.sp
+        size >= 34.dp -> 7.sp
+        else -> 6.sp
+    }
+    val badgePadH = when {
+        size >= 64.dp -> 5.dp
+        size >= 48.dp -> 4.dp
+        else -> 3.dp
+    }
+    val badgeHeightBoost = if (size >= 48.dp) 5.dp else 4.dp
+    Box(
+        modifier = modifier
+            .size(width = size, height = size + badgeHeightBoost)
+            .semantics { contentDescription = "$name is live" },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(
+            Modifier
+                .size(size)
+                .border(ringWidth, RivuTokens.Red, CircleShape)
+                .padding(ringWidth + innerGap)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (source.isNotEmpty() && !failed) AsyncImage(source, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                onError = { if (source != url) source = url else failed = true })
+            else Text(name.take(1).uppercase(), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .clip(RoundedCornerShape(3.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(1.dp)
+                .clip(RoundedCornerShape(2.5.dp))
+                .background(RivuTokens.Red)
+                .padding(horizontal = badgePadH, vertical = 0.5.dp)
+                .testTag("live-avatar-badge"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "LIVE",
+                color = Color.White,
+                fontSize = badgeFontSize,
+                lineHeight = badgeFontSize * 1.15f,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.3.sp,
+                maxLines = 1,
+            )
+        }
     }
 }
 @Composable fun TopicChips(options: List<String>, selected: String, onSelect: (String) -> Unit) {
@@ -62,45 +141,75 @@ import coil.compose.AsyncImage
     }
 }
 @Composable fun DiscoveryTabs(options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    val state = rememberLazyListState()
-    LaunchedEffect(selected, options) {
-        val index = options.indexOf(selected)
-        val layout = state.layoutInfo
-        val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
-        if (index >= 0 && (item == null || item.offset < layout.viewportStartOffset || item.offset + item.size > layout.viewportEndOffset)) {
-            state.animateScrollToItem(index)
-        }
-    }
-    LazyRow(state = state, contentPadding = PaddingValues(start = 2.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth().selectableGroup().testTag("feed-tabs")) {
-        items(options, key = { it }, contentType = { "discovery-tab" }) { label ->
-            val active = label == selected
-            Box(Modifier.heightIn(min = 48.dp)
-                .clip(CircleShape)
-                .selectable(selected = active, role = Role.Tab,
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                    indication = null, onClick = { onSelect(label) })
-                .padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.heightIn(min = 34.dp).clip(CircleShape)
-                    .background(if (active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                    .padding(horizontal = 11.dp, vertical = 5.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("feed-tabs")) {
+        // Spread natural-width labels across the viewport. Only scroll when the
+        // text and minimum touch targets actually need more space.
+        val inset = if (maxWidth >= 380.dp) 11.dp else 7.dp
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth)
+                .padding(horizontal = 8.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEach { label ->
+                val active = label == selected
+                val full = stringResource(when (label) {
+                    "Home" -> R.string.home
+                    "Subs" -> R.string.subs_full
+                    "Music" -> R.string.music
+                    "Live" -> R.string.live
+                    else -> R.string.podcasts
+                })
+                val display = when (label) {
+                    "Subs" -> stringResource(R.string.subs_short)
+                    "Live" -> stringResource(R.string.live_short)
+                    else -> full
+                }
+                val requester = remember { BringIntoViewRequester() }
+                LaunchedEffect(active, this@BoxWithConstraints.maxWidth, display) {
+                    if (active) requester.bringIntoView()
+                }
+                Box(
+                    Modifier.bringIntoViewRequester(requester).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .selectable(
+                            selected = active, role = Role.Tab,
+                            interactionSource = null, indication = null,
+                            onClick = { onSelect(label) },
+                        )
+                        .semantics { if (display != full) contentDescription = full },
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        label,
+                        display,
+                        modifier = Modifier.padding(vertical = 6.dp)
+                            .background(if (active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, CircleShape)
+                            .padding(horizontal = inset, vertical = 6.dp),
                         fontSize = 14.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 1, softWrap = false,
                     )
                 }
             }
         }
     }
 }
-@Composable fun VideoCard(video: Video, onOpen: () -> Unit, onChannel: () -> Unit, onMenu: () -> Unit, compact: Boolean = false, sharperThumbnail: Boolean = true, preview: (@Composable () -> Unit)? = null) {
+@Composable fun VideoCard(
+    video: Video,
+    onOpen: () -> Unit,
+    onChannel: () -> Unit,
+    onMenu: () -> Unit,
+    compact: Boolean = false,
+    sharperThumbnail: Boolean = true,
+    preview: (@Composable () -> Unit)? = null,
+    isChannelLive: Boolean = false,
+    subtitleOverride: String? = null,
+) {
     val details = remember(video) { metadata(video) }
     if (video.kind == ItemKind.CHANNEL) {
         Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${video.title}", onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(video.thumbnail, video.title, size = 72.dp)
+            Avatar(video.thumbnail, video.title, size = 72.dp, isLive = isChannelLive)
             Column(Modifier.weight(1f).padding(start = 20.dp)) {
                 Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(details, Modifier.padding(top = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -118,8 +227,9 @@ import coil.compose.AsyncImage
                 Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 if (video.kind == ItemKind.PLAYLIST) Text(listOf(video.author, "Playlist").filter(String::isNotBlank).joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else {
-                    Text(video.author, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val secondaryLine = subtitleOverride ?: details
+                    if (video.author.isNotBlank()) Text(video.author, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (secondaryLine.isNotBlank()) Text(secondaryLine, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             IconAction("More options for ${video.title}", Icons.Outlined.MoreVert, onClick = onMenu)
@@ -133,7 +243,7 @@ import coil.compose.AsyncImage
             }
             Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.Top) {
                 Box(Modifier.size(RivuTokens.Touch).clickable(enabled = video.authorUrl.isNotBlank(), onClick = onChannel), contentAlignment = Alignment.Center) {
-                    Avatar(video.avatar, video.author)
+                    Avatar(video.avatar, video.author, isLive = isChannelLive)
                 }
                 Column(Modifier.weight(1f).clickable(onClick = onOpen).padding(start = 8.dp, top = 3.dp)) {
                     Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
@@ -161,12 +271,11 @@ import coil.compose.AsyncImage
 }
 @Composable fun VideoThumbnail(video: Video, sharper: Boolean = true) {
     val original = video.thumbnail
-    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val images = remember(app) { Discovery.get(app).images }
-    val checkLocal = !images.isEmpty && original.contains(".ytimg.com")
+    val images = LocalDiscoveryImages.current
+    val checkLocal = images != null && !images.isEmpty && original.contains(".ytimg.com")
     val local = if (checkLocal) {
-        produceState<java.io.File?>(null, original) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { images.cached(original) }
+        produceState<java.io.File?>(null, original, images) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { images?.cached(original) }
         }.value
     } else null
     val preferred = remember(original, sharper) { if (sharper) sharperYouTubeThumbnail(original) else null }
@@ -197,7 +306,10 @@ fun metadata(v: Video) = when (v.kind) {
     }
 }
 @Composable fun ErrorState(message: String, onRetry: () -> Unit) {
-    EmptyState(if (message.contains("offline")) "You’re offline" else "Couldn’t load this content", message, Icons.Outlined.WifiOff, "Retry", onRetry)
+    val connectionError = message.startsWith("Couldn’t connect to YouTube") || message.startsWith("Couldn’t reach YouTube")
+    EmptyState(androidx.compose.ui.res.stringResource(R.string.load_error),
+        if (connectionError) androidx.compose.ui.res.stringResource(R.string.check_connection) else message,
+        Icons.Outlined.WifiOff, androidx.compose.ui.res.stringResource(R.string.retry), onRetry)
 }
 @Composable fun FeedSkeleton(columns: Int = 1) {
     Column(Modifier.fillMaxWidth().semantics { contentDescription = "Loading videos" }) {
@@ -220,6 +332,7 @@ fun metadata(v: Video) = when (v.kind) {
     }
 }
 @Composable fun ContinueWatchingCard(video: Video, positionMs: Long, onResume: () -> Unit, onDismiss: () -> Unit) {
+    val resumeLabel = stringResource(R.string.resume_watching)
     val totalMs = (video.duration * 1000L).coerceAtLeast(1L)
     val progress = (positionMs.toFloat() / totalMs.toFloat()).coerceIn(0.03f, 0.98f)
     val remainingSec = ((totalMs - positionMs).coerceAtLeast(0L) / 1000L)
@@ -229,7 +342,7 @@ fun metadata(v: Video) = when (v.kind) {
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Continue watching ${video.title}", onClick = onResume).padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "$resumeLabel ${video.title}", onClick = onResume).padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -243,13 +356,13 @@ fun metadata(v: Video) = when (v.kind) {
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Continue watching", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(resumeLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(video.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val sub = listOf(if (remainingSec > 0) "${durationLabel(remainingSec)} left" else "", video.author).filter(String::isNotBlank).joinToString(" · ")
+                val sub = listOf(if (remainingSec > 0) stringResource(R.string.time_left, durationLabel(remainingSec)) else "", video.author).filter(String::isNotBlank).joinToString(" · ")
                 if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Outlined.Close, "Dismiss continue watching", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Outlined.Close, stringResource(R.string.dismiss_resume), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -281,7 +394,12 @@ fun metadata(v: Video) = when (v.kind) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Avatar(representative.avatar, representative.author, size = 40.dp)
+                    Avatar(
+                        representative.avatar,
+                        representative.author,
+                        size = 40.dp,
+                        isLive = isChannelInKeySet(LocalLiveChannelKeys.current, representative.authorUrl, representative.author),
+                    )
                     Column(Modifier.weight(1f)) {
                         Text(representative.author, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("Suggested channel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

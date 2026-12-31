@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">標準 · 高速で軽量</string>
+    <string name="lite_info">端末内で学習します。省電力で追加ダウンロードは不要です。</string>
+    <string name="ai_label">高度 · 多言語のおすすめ</string>
+    <string name="ai_info">端末内で言語を超えて話題を関連付けます。モデルは任意で Hugging Face から取得できます。</string>
+    <string name="clear_rec">おすすめのキャッシュを削除</string>
+    <string name="reset_rec">おすすめの設定をリセット</string>
+    <string name="how_rec">再生時間、検索、高評価、保存、登録で端末内の表示順を決めます。話題の検索などのリクエストは YouTube に送信します。プライベートモードでは履歴と学習を停止しますが、手動保存と登録は残ります。</string>
+    <string name="get_model">AI モデルをダウンロード</string>
+    <string name="delete_model">AI モデルを削除</string>
+    <string name="pause_model">一時停止</string>
+    <string name="resume_model">再開または再試行</string>
+    <string name="storage_rec">保存済み</string>
+    <string name="smart">スマート検索</string>
+    <string name="smart_privacy">Rivu を閉じても対象の Wi-Fi で選んだ話題やチャンネルを YouTube にリクエストします。プロフィールと AI 評価は端末内に残ります。話題の確認、一時停止、無効化はいつでも可能です。</string>
+    <string name="smart_enable">バックグラウンド検索を許可</string>
+    <string name="smart_wifi">確認済みの従量制でない Wi-Fi のみ</string>
+    <string name="smart_power">充電中のみ</string>
+    <string name="smart_topics">興味とよく行う操作に基づく許可済みの話題</string>
+    <string name="smart_budget">1 日のリクエスト数と通信量の上限</string>
+    <string name="smart_paused">プライバシー設定により一時停止</string>
+    <string name="smart_times">前回 %1$s · 次回可能時刻 %2$s</string>
+    <string name="smart_refresh">今すぐ更新</string>
+    <string name="smart_new">新しいおすすめを表示</string>
+    <string name="smart_channel">このチャンネルが表示される理由</string>
+    <string name="reset_info">学習した興味と評価を削除しますか？ブロック、履歴、ライブラリは残ります。</string>
+    <string name="smart_public_feeds">自分の言語で一般動画、音楽、ライブ配信、ポッドキャストを YouTube で検索</string>
+</resources>

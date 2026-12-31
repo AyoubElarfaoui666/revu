@@ -151,15 +151,26 @@ internal object Terms {
     fun isDarija(text: String): Boolean = words(text).any { it in darijaMarkers }
 
     fun language(v: Video): String {
-        if (v.language.isNotBlank()) return v.language.lowercase(Locale.ROOT).substringBefore('-')
+        if (v.language.isNotBlank()) return languageCode(v.language)
         val title = v.title
         val n = title.length
+        // Script hints only affect soft ranking. Strict filters require audio metadata.
+        var han = 0
         var arabicChars = 0
         var mask = 0
         var start = -1
         for (i in 0..n) {
             val c = if (i < n) title[i] else ' '
-            if (c in 'ء'..'ي' && ++arabicChars >= 3) return if (isDarija(title)) "ary" else "ar"
+            when (c) {
+                in 'ぁ'..'ヿ' -> return "ja"
+                in '가'..'힣' -> return "ko"
+                in '一'..'鿿' -> han++
+                in 'அ'..'ஹ' -> return "ta"
+                in 'అ'..'హ' -> return "te"
+                in 'অ'..'হ' -> return "bn"
+                'ٹ', 'ڈ', 'ڑ', 'ں', 'ے' -> return "ur"
+                in 'ء'..'ي' -> arabicChars++
+            }
             if (c == ' ') {
                 if (start >= 0) {
                     val wordLen = i - start
@@ -174,6 +185,8 @@ internal object Terms {
             }
         }
         return when {
+            arabicChars >= 3 -> if (isDarija(title)) "ary" else "ar"
+            han >= 3 -> "zh"
             (mask and MASK_AR) != 0 -> if (isDarija(title)) "ary" else "ar"
             (mask and MASK_DE) != 0 -> "de"
             (mask and MASK_FR) != 0 -> "fr"
@@ -454,7 +467,8 @@ private class ScoredRow(
 internal object HybridRanker {
     fun rank(input: List<Video>, data: LibraryData, route: Route, now: Long = System.currentTimeMillis(),
              context: Video? = null, semantic: Semantics? = null, t: Tuning = Tuning(),
-             priorTail: List<Video> = emptyList(), mixCreators:Boolean=true): List<Ranked> {
+             priorTail: List<Video> = emptyList(), mixCreators:Boolean=true,
+             keepCreatorTail: Boolean = true): List<Ranked> {
         if (route.destination == DestinationId.MUSIC) {
             return rankMusic(input, data, route, now, semantic, priorTail, mixCreators)
         }
@@ -463,11 +477,7 @@ internal object HybridRanker {
         val short = route.kind == RouteKind.SHORTS
         val subs = route.kind == RouteKind.SUBSCRIPTIONS
         val explore = route.title == "Explore"
-        val sig = LinkedHashMap<String, ViewSignal>(data.signals.size * 2)
-        for (i in data.signals.indices) {
-            val s = data.signals[i]
-            sig[canonicalVideoUrl(s.url)] = s
-        }
+        val sig = RecommendationEngine.signalsByVideo(data)
         val contextId = context?.let { canonicalVideoUrl(it.url) }
         val seenInput = HashSet<String>(input.size * 2)
         val videos = ArrayList<Video>(input.size)
@@ -506,22 +516,30 @@ internal object HybridRanker {
         for (v in data.liked) { val id = canonicalVideoUrl(v.url); liked.add(id); known[id] = v }
         val saved = LinkedHashSet<String>(data.saved.size * 2)
         for (v in data.saved) { val id = canonicalVideoUrl(v.url); saved.add(id); known[id] = v }
+        val isPodcastDest = route.destination == DestinationId.PODCASTS
         for (sub in data.subscriptions) channels[canonicalChannelUrl(sub.url)] = 1.0
         for (topic in p.topics) long.add(vec(DiscoveryTopics.expand(topic)), 1.2)
+        if (isPodcastDest) {
+            for (subject in RecommendationEngine.podcastSubjects(data, now)) {
+                long.add(vec(DiscoveryTopics.expand(subject)), 1.5)
+            }
+        }
         val boostPrefix = "$short:"
         for ((k, title) in p.boosts) if (k.startsWith(boostPrefix)) long.add(vec(title), 1.6)
         val eventSet = LinkedHashSet<String>(260)
         var taken = 0
         for (k in sig.keys) { if (taken++ >= 160) break; eventSet.add(k) }
         taken = 0
-        for (k in liked) { if (taken++ >= 60) break; eventSet.add(k) }
+        for (k in liked) { if (taken++ >= (if (isPodcastDest) 100 else 60)) break; eventSet.add(k) }
         taken = 0
         for (k in saved) { if (taken++ >= 40) break; eventSet.add(k) }
         val skips = HashMap<Int, Int>()
         for (id in eventSet) {
             val s = sig[id]
             val v = known[id] ?: s?.let { Video(id, it.title, authorUrl = it.authorUrl, short = it.short ?: false) } ?: continue
-            if (v.short != short) continue
+            // For Podcasts, incorporate subjects from ALL liked & saved videos (including Shorts and every section).
+            if (!isPodcastDest && v.short != short) continue
+            if (isPodcastDest && v.short && id !in liked && id !in saved) continue
             val age = if (s == null || s.updatedAt <= 0) 0L else now - s.updatedAt
             val x = vec(v.document())
             if (s?.dismissed == true || (s?.skipped == true && !short)) { bad.add(x, 1.0); continue }
@@ -535,8 +553,8 @@ internal object HybridRanker {
                 continue
             }
             val w = when {
-                id in liked -> 1.3
-                id in saved -> .9
+                id in liked -> if (isPodcastDest) 1.7 else 1.3
+                id in saved -> if (isPodcastDest) 1.0 else .9
                 s != null && s.watchedMs >= (if (short) 1800 else 5000) -> watchValue(s.effectiveMs, v, s.coverageMs, s.replays)
                 else -> continue
             }
@@ -561,8 +579,7 @@ internal object HybridRanker {
         }
         val customFeed = if (route.destination == DestinationId.CUSTOM_FEED) data.tabs.find { it.route() == route } else null
         val isLiveDest = route.destination == DestinationId.LIVE
-        val isPodcastDest = route.destination == DestinationId.PODCASTS
-        val subscribedCreators = if (isLiveDest) data.subscriptions.mapTo(hashSetOf()) { canonicalChannelUrl(it.url) } else emptySet()
+        val subscribedLiveKeys = if (isLiveDest) data.subscriptions.flatMapTo(hashSetOf()) { channelIdentityKeys(it.url, it.name) } else emptySet()
         val queryText = when {
             search -> route.value
             context != null -> context.title
@@ -578,7 +595,7 @@ internal object HybridRanker {
         val maxLang = langs.values.maxOrNull() ?: 0.0
         val maxLength = lengths.values.maxOrNull() ?: 0.0
         val hasChannels = channels.isNotEmpty()
-        val defaultLang = Locale.getDefault().language
+        val defaultLang = deviceLanguage()
         val contextCreator = context?.creator()
         val prefLanguages = p.languages
         val weights = t.weights
@@ -645,12 +662,26 @@ internal object HybridRanker {
             acc(8, novelty)
             var score = sum / total.coerceAtLeast(1)
 
+            // Prefer an unfamiliar creator with evidence of a subject match.
+            // The default tuning gives novelty zero weight, so apply the user's
+            // discovery level explicitly without rewarding unrelated results.
+            if (route.destination == DestinationId.HOME && context == null && !explore &&
+                channel == 0.0 && id !in seen && !mismatch && (p.impressions[id] ?: 0) < 2) {
+                val relevance = (topicSignal ?: 0.0).coerceIn(0.0, 1.0)
+                score += p.discovery.coerceIn(0, 40) / 100.0 * relevance * .5
+            }
             if (explore) score = .55 * score + .45 * novelty
             if (context != null) score = .45 * score + .4 * q + .15 * (sim ?: q) + if (contextCreator == creator) .1 else 0.0
-            if (isLiveDest && creator in subscribedCreators) score += .18
+            val isSubscribedLive = isLiveDest && isChannelInKeySet(subscribedLiveKeys, v.authorUrl, v.author)
+            if (isSubscribedLive) score += 2.0
             if (isPodcastDest && v.duration in 1200L..10800L) score += .04
+            if (isPodcastDest && (a ?: 0.0) > .08) score += (.14 * (a ?: 0.0)).coerceAtMost(.12)
 
-            if (!search && id in seen) score -= .65
+            // A partially listened episode is a useful next suggestion. Fully
+            // covered episodes have already been removed by FeedPolicy.
+            val resumeEpisode = isPodcastDest && id in seen && (sig[id]?.coverageMs ?: 0) >= 60_000
+            if (!search && id in seen && !resumeEpisode && !isLiveDest) score -= .65
+            if (resumeEpisode) score += .08
             bad.match(x)?.let { score -= it * .8 }
             score -= ((p.impressions[id] ?: 0) - 1).coerceIn(0, 6) * .025
             if (mismatch) score -= if (search || v.language.isBlank()) .08 else .85
@@ -658,19 +689,21 @@ internal object HybridRanker {
             val subject = if (lessons.isNotEmpty() && !search) Terms.subject(docs[i]) else null
             if (subject != null) score += if (subject in lessons) .26 else -.25
             val reason = when {
-                isLiveDest && creator in subscribedCreators -> "Live now · ${v.author}"
+                isSubscribedLive -> "Subscribed channel · Live now"
+                resumeEpisode -> "Continue an episode you started"
                 subject != null && subject in lessons -> "Matches a language you study"
                 search -> "Search · ${route.value}"
                 context != null && q > 0 -> "Similar title · ${context.title}"
                 channel > 0 -> "Channel affinity · ${v.author}"
                 sim != null && sim > .5 -> "Related meaning · ${p.mode.label}"
+                isPodcastDest && ((a ?: 0.0) > .08 || (sim ?: 0.0) > .5) -> "Podcast matching your liked topics"
                 (a ?: 0.0) > .04 -> "Matches a local interest"
                 (recent ?: 0.0) > 0 -> "Matches a recent search"
                 isLiveDest -> "Live broadcast · available now"
                 (fresh ?: 0.0) > .7 -> "Recent upload"
                 else -> "Fresh match · available feed results"
             }
-            val breakdown = "topic=${"%.2f".format(topicSignal ?: 0.0)} sat=${"%.2f".format(satisfaction ?: 0.0)} fresh=${"%.2f".format(fresh ?: 0.0)} lang=${"%.2f".format(language ?: 0.0)} ch=${"%.2f".format(channel)} sess=${"%.2f".format(sessionSignal ?: 0.0)}" +
+            val breakdown = if (!BuildConfig.DEBUG) "" else "topic=${"%.2f".format(topicSignal ?: 0.0)} sat=${"%.2f".format(satisfaction ?: 0.0)} fresh=${"%.2f".format(fresh ?: 0.0)} lang=${"%.2f".format(language ?: 0.0)} ch=${"%.2f".format(channel)} sess=${"%.2f".format(sessionSignal ?: 0.0)}" +
                 (sim?.let { " ai=${"%.2f".format(it)}" } ?: "")
             val bucket = when {
                 (fresh ?: 0.0) > .8 && lexical > .05 -> 3
@@ -703,13 +736,17 @@ internal object HybridRanker {
                 var bestIdx = -1
                 var bestAdjusted = Double.NEGATIVE_INFINITY
                 val baseFirst = remaining.firstOrNull { (channelId(it.video.authorUrl) ?: it.creator) != lastCreator }
-                val limit = if (chosen.size < 10 && baseFirst != null) minOf(remaining.size, 24) else remaining.size
+                if (baseFirst == null) {
+                    if (keepCreatorTail) chosen.addAll(remaining)
+                    break
+                }
+                val limit = if (chosen.size < 10) minOf(remaining.size, 24) else remaining.size
                 for (idx in 0 until limit) {
                     val row = remaining[idx]
                     val rowCreator = channelId(row.video.authorUrl) ?: row.creator
                     if (rowCreator == lastCreator) continue
                     var adjusted = row.score
-                    if (chosen.size in 1 until 10 && baseFirst != null && baseFirst.score - row.score <= 0.06) {
+                    if (chosen.size in 1 until 10 && baseFirst.score - row.score <= 0.06) {
                         var maxDup = 0.0
                         for (prev in chosen) {
                             val simDup = fastCosine(row.vec, prev.vec)
@@ -725,8 +762,8 @@ internal object HybridRanker {
                 }
                 if (bestIdx < 0) remaining.indexOfFirst { (channelId(it.video.authorUrl) ?: it.creator) != lastCreator } else bestIdx
             }
-            if (pickIdx < 0) break
-            val row = remaining.removeAt(pickIdx)
+            // Creator spacing is a preference, never a reason to lose the tail.
+            val row = remaining.removeAt(pickIdx.coerceAtLeast(0))
             lastCreator = channelId(row.video.authorUrl) ?: row.creator
             chosen.add(row)
         }
@@ -753,8 +790,7 @@ internal object HybridRanker {
         mixCreators: Boolean,
     ): List<Ranked> {
         val p = data.prefs
-        val sig = LinkedHashMap<String, ViewSignal>(data.signals.size * 2)
-        for (s in data.signals) sig[canonicalVideoUrl(s.url)] = s
+        val sig = RecommendationEngine.signalsByVideo(data)
 
         val seenInput = HashSet<String>(input.size * 2)
         val videos = ArrayList<Video>(input.size)
@@ -817,7 +853,7 @@ internal object HybridRanker {
                 artistExplicitAffinity.merge(artist, ew.coerceAtMost(1.5), Double::plus)
                 musicClusters.add(x, ew.coerceAtMost(1.5))
             }
-            val verifiedLang = track.language.trim().lowercase(Locale.ROOT).substringBefore('-')
+            val verifiedLang = languageCode(track.language)
             if (verifiedLang.isNotEmpty() && !MusicPolicy.isInstrumental(track)) {
                 val lw = maxOf(listenVal, if (isExplicit) 1.0 else 0.0)
                 if (lw > 0.0) musicLangs.merge(verifiedLang, lw, Double::plus)
@@ -887,7 +923,7 @@ internal object HybridRanker {
 
             // 5. Language preference where applicable (5%) — NEVER guess from song title; never penalize instrumentals!
             val instrumental = MusicPolicy.isInstrumental(v)
-            val verifiedLang = v.language.trim().lowercase(Locale.ROOT).substringBefore('-')
+            val verifiedLang = languageCode(v.language)
             val langSignal: Double? = if (instrumental || verifiedLang.isEmpty()) {
                 null
             } else {
@@ -928,6 +964,11 @@ internal object HybridRanker {
             } else 0.0
             val exposureFatigue = (impressions - 1).coerceIn(0, 6) * 0.02
             score -= (playFatigue + exposureFatigue)
+            // Give unheard tracks by trusted artists a chance alongside favorites.
+            // Keep this independent of release year and out of the Top Songs chart.
+            if (s == null && id !in likedIds && id !in savedIds && id !in playlistIds && impressions < 2) {
+                score += p.discovery.coerceIn(0, 40) / 100.0 * artistAff * .35
+            }
 
             exposureById[id] = impressions.toDouble() + if (lastPlayAgeMs < 24 * HOUR) (1.0 - lastPlayAgeMs.toDouble() / (24 * HOUR)) * 2.0 else 0.0
 
@@ -941,7 +982,7 @@ internal object HybridRanker {
                 artistAff > 0.4 -> "Favorite artist · ${v.author}"
                 else -> "Music discovery"
             }
-            val breakdown = "listen=${"%.2f".format(listenSignal ?: -1.0)} exp=${"%.2f".format(explicitSignal ?: -1.0)} " +
+            val breakdown = if (!BuildConfig.DEBUG) "" else "listen=${"%.2f".format(listenSignal ?: -1.0)} exp=${"%.2f".format(explicitSignal ?: -1.0)} " +
                 "sem=${"%.2f".format(semanticSignal ?: -1.0)} art=${"%.2f".format(artistGenreSignal ?: -1.0)} " +
                 "lang=${if (langSignal == null) "na" else "%.2f".format(langSignal)} fatigue=${"%.2f".format(playFatigue + exposureFatigue)}"
             rawScored.add(Ranked(v, score, reason, bucket = if (id in likedIds || id in savedIds) 0 else 1, breakdown = breakdown))

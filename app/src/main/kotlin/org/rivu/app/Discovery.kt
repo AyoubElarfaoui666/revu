@@ -73,6 +73,7 @@ internal class Discovery private constructor(
 ) {
     companion object {
         internal const val PERIODIC = "rivu.discovery"
+        internal const val AFTER_CLOSE = "rivu.discovery.afterClose"
         internal const val MANUAL = "rivu.refresh"
         internal const val AI_PERIODIC = "rivu.ai.prepare"
         internal const val AI_SOON = "rivu.ai.prepare.soon"
@@ -113,6 +114,7 @@ internal class Discovery private constructor(
         refreshSubscriptions = prefs.getBoolean("refreshSubs", true),
         searchTopics = prefs.getBoolean("searchTopics", true),
         discoverCreators = prefs.getBoolean("discoverCreators", true),
+        publicFeeds = prefs.getBoolean("publicFeeds", false),
         intervalHours = prefs.getInt("intervalHours", config.defaultIntervalHours),
         quietEnabled = prefs.getBoolean("quietEnabled", false),
         quietStartMinutes = prefs.getInt("quietStart", 22 * 60),
@@ -156,7 +158,7 @@ internal class Discovery private constructor(
         val o = options.value
         val activeNow = o.enabled && data.prefs.enabled && !data.prefs.privateMode
         if (activeNow && o.intervalHours > 0) {
-            val hours = o.intervalHours.coerceIn(3, 24).toLong()
+            val hours = o.intervalHours.coerceIn(1, 24).toLong()
             val request = PeriodicWorkRequestBuilder<DiscoveryWorker>(hours, TimeUnit.HOURS)
                 .setConstraints(constraints(o))
                 .build()
@@ -167,12 +169,25 @@ internal class Discovery private constructor(
             )
         } else {
             work.cancelUniqueWork(PERIODIC)
+            work.cancelUniqueWork(AFTER_CLOSE)
             if (!activeNow) work.cancelUniqueWork(MANUAL)
         }
     }
 
+    // A periodic run can land while the user is browsing. Catch up after leaving,
+    // without bypassing the normal cadence, quiet hours or network restrictions.
+    @Synchronized fun scheduleAfterClose(data: LibraryData): Boolean {
+        val o = options.value
+        if (!o.allowed(data, now) || o.intervalHours <= 0 ||
+            (last.value > 0L && now - last.value < o.intervalHours * HOUR - 60_000L)) return false
+        work.enqueueUniqueWork(AFTER_CLOSE, ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<DiscoveryWorker>().setInitialDelay(10, TimeUnit.SECONDS)
+                .setConstraints(constraints(o)).build())
+        return true
+    }
+
     fun scheduleAiPreparation(data: LibraryData, checkSoon: Boolean = false) {
-        if (!data.prefs.ai || !data.prefs.enabled || data.prefs.privateMode) {
+        if (!data.prefs.ai || !data.prefs.enabled || data.prefs.privateMode || !models.isAbiSupported(data.prefs.mode)) {
             work.cancelUniqueWork(AI_PERIODIC)
             work.cancelUniqueWork(AI_SOON)
             return
@@ -193,9 +208,19 @@ internal class Discovery private constructor(
             store.awaitWrites()
             val data = store.read()
             if (!canPrepareAi(data, probeEnvironment(cm.activeNetwork))) return
-            val key = data.previewKey()
-            val original = store.homePreview(key)
-            val cached = FeedPolicy(data, Route.home()).filter(original)
+            // Score one bounded batch per wakeup. Live expires too quickly for
+            // a cached pass, and subscription uploads are chronological.
+            val routes = listOf(Route.home(), Route.music(), Route.podcasts())
+            val cursor = prefs.getLong("aiCursor", 0L)
+            val (route, original) = routes.rotateBy(cursor).firstNotNullOfOrNull { candidate ->
+                val key = data.previewKey(candidate.destination)
+                val processed = prefs.getStringSet("aiPrepared:${data.prefs.mode.name}:$key", emptySet()).orEmpty()
+                val preview = store.feedPreview(candidate.destination, key)
+                if (preview.any { canonicalVideoUrl(it.url) !in processed }) candidate to preview else null
+            } ?: return
+            prefs.edit { putLong("aiCursor", (routes.indexOf(route) + 1).toLong()) }
+            val key = data.previewKey(route.destination)
+            val cached = FeedPolicy(data, route).filter(original)
             val processedKey = "aiPrepared:${data.prefs.mode.name}:$key"
             val processed = prefs.getStringSet(processedKey, emptySet()).orEmpty().toSet()
             val fresh = cached.filter { canonicalVideoUrl(it.url) !in processed }.take(36)
@@ -214,7 +239,7 @@ internal class Discovery private constructor(
                 }
                 try {
                     withTimeoutOrNull(75_000L) {
-                        semantic.prepare(data.profile(), Route.home(), null, fresh, background = true,
+                        semantic.prepare(data.profile(), route, null, fresh, background = true,
                             charging = probeEnvironment(cm.activeNetwork).charging)
                     }
                 } finally { monitor.cancel() }
@@ -222,12 +247,12 @@ internal class Discovery private constructor(
             currentCoroutineContext().ensureActive()
             store.awaitWrites()
             val latest = store.read()
-            if (!canPrepareAi(latest, probeEnvironment(cm.activeNetwork)) || latest.cacheKey() != data.cacheKey()) return
-            val current = store.homePreview(key)
+            if (!canPrepareAi(latest, probeEnvironment(cm.activeNetwork)) || latest.cacheKey(route.destination) != data.cacheKey(route.destination)) return
+            val current = store.feedPreview(route.destination, key)
             if (current.map { canonicalVideoUrl(it.url) } != original.map { canonicalVideoUrl(it.url) }) return
-            val ranked = HybridRanker.rank(fresh, latest.profile(), Route.home(), semantic = sem).map { it.video }
+            val ranked = HybridRanker.rank(cached, latest.profile(), route, semantic = sem).map { it.video }
             val ids = fresh.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
-            store.feedPreview(DestinationId.HOME, key, FeedPolicy(latest, Route.home()).filter(mergeVideos(ranked, current.filterNot { canonicalVideoUrl(it.url) in ids })))
+            store.feedPreview(route.destination, key, FeedPolicy(latest, route).publish(mergeVideos(ranked, current)))
             prefs.edit { putStringSet(processedKey, (processed + ids).toList().takeLast(500).toSet()) }
         } finally {
             if (activated) withContext(NonCancellable) {
@@ -240,7 +265,7 @@ internal class Discovery private constructor(
     }
 
     /** Revocation persists synchronously BEFORE cancelling scheduled/active jobs, HTTP calls, scoring, or writes. */
-    @Synchronized fun configure(o: DiscoveryOptions, data: LibraryData) {
+    @Synchronized fun configure(o: DiscoveryOptions, data: LibraryData, clearPrevious: Boolean = false) {
         options.value = o
         val revoking = !o.enabled || o.pausedUntilMs > now
         val nextEpoch = epoch + 1
@@ -256,6 +281,7 @@ internal class Discovery private constructor(
             putBoolean("refreshSubs", o.refreshSubscriptions)
             putBoolean("searchTopics", o.searchTopics)
             putBoolean("discoverCreators", o.discoverCreators)
+            putBoolean("publicFeeds", o.publicFeeds)
             putInt("intervalHours", o.intervalHours)
             putBoolean("quietEnabled", o.quietEnabled)
             putInt("quietStart", o.quietStartMinutes)
@@ -270,7 +296,8 @@ internal class Discovery private constructor(
                 putLong("eligibleAfter", if (o.pausedUntilMs > now) o.pausedUntilMs else 0L)
             }
         }
-        invalidate(clear = revoking)
+        invalidate(clear = revoking || clearPrevious)
+        semantic.active = data.prefs.ai && data.prefs.enabled && !data.prefs.privateMode
         schedule(data, replace = true)
     }
 
@@ -285,17 +312,22 @@ internal class Discovery private constructor(
         report("Waiting for eligible refresh")
     }
 
-    @Synchronized fun invalidate(clear: Boolean) {
-        running?.cancel()
+    @Synchronized fun invalidate(clear: Boolean, profileUpdate: Boolean = false) {
+        // Watch progress and ordinary library changes do not revoke consent.
+        // apply() advances the process-local epoch immediately, without waiting
+        // for disk on the player/UI thread. configure() still commits consent first.
+        val worker = running
+        if (profileUpdate && !clear && worker == null && !options.value.enabled) return
+        worker?.cancel()
         activeClient?.dispatcher?.cancelAll()
-        semantic.close(clear = false)
-        prefs.edit(commit = true) {
+        if (worker != null || !profileUpdate) semantic.close(clear = false)
+        prefs.edit(commit = !profileUpdate) {
             putLong("epoch", epoch + 1)
             remove("leaseOwner")
             remove("leaseExpires")
             if (clear) {
                 remove("feed").remove("feedBytes").remove("last").remove("channels")
-                    .remove("size").remove("matchCount").remove("sourceStamps").remove("sourceCursor")
+                    .remove("size").remove("matchCount").remove("sourceStamps").remove("sourceCursor").remove("aiCursor")
                 prefs.all.keys.filter { it.startsWith("aiPrepared:") }.forEach(::remove)
             }
         }
@@ -306,6 +338,7 @@ internal class Discovery private constructor(
             scope.launch { images.clear() }
         }
         work.cancelUniqueWork(MANUAL)
+        if (!profileUpdate || clear) work.cancelUniqueWork(AFTER_CLOSE)
         if (!options.value.enabled) work.cancelUniqueWork(PERIODIC)
         report(if (options.value.enabled) "Waiting for eligible refresh" else "Off")
     }
@@ -349,18 +382,21 @@ internal class Discovery private constructor(
         }
     }
 
-    fun read(data: LibraryData): Prepared = runCatching {
-        if (!options.value.enabled || data.prefs.privateMode || !data.prefs.enabled) return Prepared()
-        if (now - last.value !in 0..(7 * 24 * HOUR)) return Prepared()
+    fun read(data: LibraryData, route: Route = Route.home()): Prepared = runCatching {
+        val stamp = now
+        if (!options.value.allowed(data, stamp) || stamp - last.value !in 0..(7 * 24 * HOUR)) return Prepared()
+        if (route.isLiveDiscovery() && stamp - last.value >= LIVE_TTL_MS) return Prepared()
         val doc = JSONObject(prefs.getString("feed", null) ?: return Prepared())
-        if (doc.getString("country") != data.country || doc.getInt("schema") != 3 || doc.optString("key") != data.cacheKey()) return Prepared()
-        val rows = doc.getJSONArray("rows")
+        if (doc.getString("country") != data.country || doc.optInt("schema") != 4) return Prepared()
+        val section = doc.optJSONObject(route.destination.name) ?: return Prepared()
+        if (section.optString("key") != data.cacheKey(route.destination)) return Prepared()
+        val rows = section.getJSONArray("rows")
         val reasons = mutableMapOf<String, String>()
         val videos = List(rows.length()) { i ->
             val row = rows.getJSONObject(i)
             store.video(row).also { reasons[it.url] = row.optString("reason") }
         }
-        Prepared(FeedPolicy(data, Route(RouteKind.HOME), now).publish(videos), reasons)
+        Prepared(FeedPolicy(data, route, stamp).publish(videos), reasons)
     }.getOrDefault(Prepared())
 
     private fun probeEnvironment(network: Network?): DeviceEnvironment {
@@ -619,10 +655,12 @@ internal class Discovery private constructor(
                     }
                     try {
                         withContext(backgroundClient.asContextElement(http)) {
-                            summary = collect(repo, data, o, g, activeNet, env.charging)
+                            summary = collect(repo, data, o, g, env.charging)
                             if (summary.executed) {
                                 withTimeoutOrNull(15_000L) {
-                                    images.warm(http, read(data).items) {
+                                    // Reserve requests for later searches instead of spending the day’s quota on images.
+                                    val thumbnails = if (o.intervalHours == 1) emptyList() else read(data).items.take(3)
+                                    images.warm(http, thumbnails) {
                                         epoch == g && probeEnvironment(cm.activeNetwork).let { cur ->
                                             cur.validated && (!o.wifi || (cur.wifi && cur.unmetered && !cur.captivePortal)) &&
                                                 !cur.playbackActive && now >= prefs.getLong("backoff", 0L)
@@ -687,10 +725,8 @@ internal class Discovery private constructor(
         data: LibraryData,
         o: DiscoveryOptions,
         g: Long,
-        n: Network,
         charging: Boolean,
     ): DiscoveryRunSummary {
-        val profile = data.profile()
         val cursorIndex = prefs.getLong("sourceCursor", 0L)
         val channelDue = now - prefs.getLong("channels", 0L) >= config.newChannelEvalHours * HOUR
         val planned = DiscoveryTopics.planBackgroundSources(data, o, cursorIndex, channelDue, config)
@@ -702,13 +738,13 @@ internal class Discovery private constructor(
         val sourceStamps = runCatching { JSONObject(prefs.getString("sourceStamps", "{}") ?: "{}") }.getOrElse { JSONObject() }
         val dueSources = planned.filter { src ->
             val lastFetched = sourceStamps.optLong(src.sourceId, 0L)
-            now - lastFetched >= config.sourceFreshnessMs
+            now - lastFetched >= minOf(config.sourceFreshnessMs, o.intervalHours.coerceAtLeast(1) * HOUR - 60_000L)
         }
         val sourcesToFetch = if (dueSources.isEmpty()) planned.take(1) else dueSources
 
         val candidates = linkedMapOf<String, Video>()
         val provenance = mutableMapOf<String, String>()
-        val channelCounts = mutableMapOf<String, Int>()
+        val channels = hashSetOf<String>()
         val httpPermits = kotlinx.coroutines.sync.Semaphore(config.maxConcurrentHttpCalls)
         var completedSources = 0
 
@@ -729,9 +765,12 @@ internal class Discovery private constructor(
                         if (candidates.size >= config.maxCandidates) return@forEach
                         val id = canonicalVideoUrl(v.url)
                         val cid = channelId(v.authorUrl) ?: v.creator()
-                        if (channelCounts.size >= config.maxChannels && cid !in channelCounts) return@forEach
-                        if (candidates.putIfAbsent(id, v) == null) {
-                            channelCounts[cid] = (channelCounts[cid] ?: 0) + 1
+                        if (channels.size >= config.maxChannels && cid !in channels) return@forEach
+                        val prior = candidates[id]
+                        if (prior == null || v.observed > prior.observed ||
+                            (v.observed == prior.observed && prior.liveNow && !v.liveNow)) {
+                            candidates[id] = v
+                            channels.add(cid)
                             provenance[id] = src.label
                         }
                     }
@@ -744,59 +783,51 @@ internal class Discovery private constructor(
         }
 
         if (completedSources == 0) {
+            if (ledger.rollingRequests(now) >= o.calls || ledger.rollingBytes(now) >= o.megabytes * 1_000_000L) {
+                report("Daily discovery limit reached", deferred = "Daily discovery limit reached")
+                return DiscoveryRunSummary(false, "Daily discovery limit reached")
+            }
+            report("Provider unreachable", deferred = "Provider unreachable")
             val fails = prefs.getInt("failures", 0) + 1
             if (epoch == g && now >= prefs.getLong("backoff", 0L)) stopUntil(now + computeBackoffMs(fails, null, now), fails)
             return DiscoveryRunSummary(false, "Provider unreachable", deferredReason = "Provider unreachable")
         }
 
-        val home = Route(RouteKind.HOME)
-        val eligible = FeedPolicy(data, home, now).filter(candidates.values.toList())
-        if (eligible.isEmpty()) {
-            prefs.edit {
-                putString("sourceStamps", sourceStamps.toString())
-                if (completedSources == sourcesToFetch.size) putLong("sourceCursor", cursorIndex + 1)
+        val profile = data.profile()
+        semantic.active = profile.prefs.ai
+        var effectiveModeLabel = "Local · lexical + behavior"
+        val batch = semantic.BackgroundBatch(profile.prefs.mode)
+        val feeds = prepareBackgroundFeeds(data, candidates.values.toList(), now, config.maxPreparedResults) { route, videos ->
+            // Leave time to publish the local ranking even if a model is unavailable or slow.
+            withTimeoutOrNull(12_000L) {
+                semantic.prepare(profile, route, null, videos, background = true, charging = charging,
+                    maxRerankOverride = if (charging) 3 else 1, batch = batch)
+            }?.also { effectiveModeLabel = semantic.message.value.ifBlank { profile.prefs.mode.label } }
+        }
+        val count = feeds.values.sumOf { it.size }
+        if (count == 0) {
+            synchronized(this) {
+                if (epoch != g) return DiscoveryRunSummary(false, "Invalidated")
+                prefs.edit {
+                    putString("sourceStamps", sourceStamps.toString())
+                    putLong("sourceCursor", cursorIndex + 1)
+                }
+                report("No new verified matches", deferred = "No recent uploads", nextEligible = if (o.intervalHours > 0) now + o.intervalHours * HOUR else 0L, matches = 0)
             }
-            report("No new verified matches", deferred = "No recent uploads", nextEligible = if (o.intervalHours > 0) now + o.intervalHours * HOUR else 0L, matches = 0)
-            return DiscoveryRunSummary(false, "No new verified matches", matchCount = 0)
+            return DiscoveryRunSummary(false, "No new verified matches")
         }
 
-        val firstPass = HybridRanker.rank(eligible, profile, home, now = now, mixCreators = false)
-        semantic.active = profile.prefs.ai
-        val sem = semantic.prepare(
-            data = profile,
-            route = home,
-            context = null,
-            videos = firstPass.take(config.maxPreparedResults).map { it.video },
-            background = true,
-            charging = charging,
-        )
-        val effectiveModeLabel = if (sem != null) {
-            semantic.message.value.ifBlank { profile.prefs.mode.label }
-        } else {
-            semantic.message.value.ifBlank { "Fallback · lexical + behavior" }
+        val snapshot = JSONObject().put("schema", 4).put("country", data.country)
+        for ((destination, ranked) in feeds) {
+            val rows = JSONArray()
+            for (row in ranked) {
+                val src = provenance[canonicalVideoUrl(row.video.url)]
+                val reason = if (src.isNullOrBlank()) row.reason else "${row.reason} · $src"
+                rows.put(store.json(row.video).put("reason", reason))
+            }
+            snapshot.put(destination.name, JSONObject().put("key", data.cacheKey(destination)).put("rows", rows))
         }
-        val ranked = if (sem == null) mix(firstPass) else HybridRanker.rank(firstPass.map { it.video }, profile, home, now = now, semantic = sem)
-        val preparedRows = ranked.take(config.maxPreparedResults)
-        val rows = JSONArray()
-        preparedRows.forEach { row ->
-            val src = provenance[canonicalVideoUrl(row.video.url)]
-            val reason = if (src.isNullOrBlank()) row.reason else "${row.reason} · $src"
-            rows.put(
-                store.json(row.video)
-                    .put("reason", reason)
-                    .put("score", row.score)
-                    .put("source", src.orEmpty()),
-            )
-        }
-        val doc = JSONObject()
-            .put("schema", 3)
-            .put("key", data.cacheKey())
-            .put("profileVersion", data.prefs.profileVersion)
-            .put("country", data.country)
-            .put("rows", rows)
-            .put("model", effectiveModeLabel)
-            .put("created", now)
-            .toString()
+        val doc = snapshot.toString()
         val size = doc.toByteArray().size.toLong()
         if (size > o.cacheMb * 1_000_000L) {
             report("Cache limit reached", deferred = "Cache limit reached")
@@ -806,10 +837,11 @@ internal class Discovery private constructor(
         currentCoroutineContext().ensureActive()
         // Re-read authoritative library snapshot right before publishing so user resets, blocks,
         // unsubscribes, feed edits, or consent revocation ALWAYS win over an older background job!
+        store.awaitWrites()
         val latestData = store.read()
         synchronized(this) {
             if (g != epoch || options.value != o || !o.allowed(latestData, now) ||
-                latestData.cacheKey() != data.cacheKey() || latestData.prefs.profileVersion != data.prefs.profileVersion ||
+                latestData.cacheKey(DestinationId.MUSIC) != data.cacheKey(DestinationId.MUSIC) ||
                 now < prefs.getLong("backoff", 0L)
             ) {
                 return DiscoveryRunSummary(false, "Discarded · profile or consent changed")
@@ -820,18 +852,18 @@ internal class Discovery private constructor(
                 .putLong("last", stamp)
                 .putLong("size", size)
                 .putLong("feedBytes", size)
-                .putInt("matchCount", preparedRows.size)
+                .putInt("matchCount", count)
                 .putString("actualMode", effectiveModeLabel)
                 .putInt("failures", 0)
                 .putString("sourceStamps", sourceStamps.toString())
-            if (completedSources == sourcesToFetch.size) edit.putLong("sourceCursor", cursorIndex + 1)
+            edit.putLong("sourceCursor", cursorIndex + 1)
             if (channelDue) edit.putLong("channels", stamp)
             if (edit.commit()) {
                 last.value = stamp
                 bytes.value = size
                 actualMode.value = effectiveModeLabel
-                matchCount.value = preparedRows.size
-                return DiscoveryRunSummary(true, "Ready", matchCount = preparedRows.size, actualMode = effectiveModeLabel)
+                matchCount.value = count
+                return DiscoveryRunSummary(true, "Ready", matchCount = count, actualMode = effectiveModeLabel)
             }
             return DiscoveryRunSummary(false, "Failed to persist snapshot")
         }
@@ -840,8 +872,11 @@ internal class Discovery private constructor(
 
 class DiscoveryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        Discovery.get(applicationContext).run(inputData.getBoolean("manual", false))
-        Result.success()
+        val manual = inputData.getBoolean("manual", false)
+        val summary = Discovery.get(applicationContext).run(manual)
+        if (!manual && runAttemptCount < 2 && summary.status in setOf("Already running", "Another run holds lease",
+                "Deferred · playback active", "Deferred · foreground browsing active", "Deferred · waiting for validated network"))
+            Result.retry() else Result.success()
     }
 }
 

@@ -82,10 +82,7 @@ class ModelRegistryAndTokenizerTest {
     }
 
     @Test fun realOnnxModelsAndPureKotlinTokenizersRunMultilingualInference() {
-        val dirPath = System.getenv("RIVU_HOST_MODELS")
-            ?: "/home/ayoubel/.gemini/antigravity/brain/d981769b-918e-439c-b298-19f45b0a76ad/scratch/models"
-        val dir = File(dirPath)
-        assumeTrue("Host models directory not present: $dirPath", dir.isDirectory && ONNX_SUPPORTED)
+        val dir = hostOnnxModelDirectory()
         assumeTrue("AI ONNX assets missing", ModeId.AI.manifest().all { it.file(dir).isFile })
         assumeTrue("Horizon ONNX assets missing", ModelRegistry.horizonReranker.file(dir).isFile && ModelRegistry.horizonTokenizer.file(dir).isFile)
 
@@ -151,4 +148,12 @@ class ModelRegistryAndTokenizerTest {
             assertTrue("Horizon: expected Football ($sFootFoot) > Arabic German A1 ($sFootAr)", sFootFoot > sFootAr + 0.15)
         }
     }
+}
+
+
+internal fun hostOnnxModelDirectory(): File {
+    assumeTrue("Native ONNX is excluded from Lite", ONNX_SUPPORTED)
+    val path = System.getenv("RIVU_HOST_MODELS").orEmpty()
+    assumeTrue("Set RIVU_HOST_MODELS for local inference tests", path.isNotBlank())
+    return File(path).also { assumeTrue("Host model directory is unavailable", it.isDirectory) }
 }

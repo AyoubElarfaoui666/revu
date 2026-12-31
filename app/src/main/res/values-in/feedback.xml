@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">Mengapa video ini?</string>
+    <string name="more_similar">Tampilkan lebih banyak yang serupa</string>
+    <string name="block_creator">Jangan rekomendasikan kanal ini</string>
+    <string name="remove_rec">Hapus dari rekomendasi</string>
+    <string name="negative_rec">Tidak tertarik</string>
+    <string name="dislike_rec">Tidak suka</string>
+    <string name="add_topic">Tambah topik</string>
+    <string name="undo_rec">Urungkan</string>
+    <string name="provider_order">Urutan asli</string>
+    <string name="local_order">Urutan pribadi</string>
+    <string name="blocked_channels">Kanal diblokir</string>
+    <string name="learning_pause">Jeda pembelajaran</string>
+    <string name="wifi_only">Unduh hanya melalui Wi-Fi</string>
+</resources>

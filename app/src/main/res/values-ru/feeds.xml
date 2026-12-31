@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">Обновить</string>
+    <string name="feed_more">Загрузить ещё</string>
+    <string name="feed_latest">Новое на ваших каналах</string>
+    <string name="top_songs">Ваши любимые треки</string>
+    <string name="top_songs_subtitle">Плейлист по числу прослушиваний</string>
+    <string name="feed_no_live">Прямых эфиров нет</string>
+    <string name="feed_no_episodes">Нет новых выпусков</string>
+    <string name="feed_no_matches">Пока нет новых результатов</string>
+    <string name="feed_subscribe_hint">Подпишитесь на канал, чтобы видеть здесь его новые видео.</string>
+    <string name="feed_caught_up">Вы посмотрели все новинки</string>
+    <string name="music_styles">Музыкальные жанры</string>
+</resources>

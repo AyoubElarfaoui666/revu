@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">앱 언어</string>
+    <string name="subscribe_action">구독</string>
+    <string name="subscribed_action">구독 중</string>
+    <string name="share_action">공유</string>
+    <string name="download_action">다운로드</string>
+    <string name="save_action">저장</string>
+    <string name="saved_action">저장됨</string>
+    <string name="playlist_action">재생목록</string>
+    <string name="comments_action">댓글</string>
+    <string name="up_next">다음 동영상</string>
+    <string name="new_playlist">새 재생목록</string>
+    <string name="close_action">닫기</string>
+    <string name="like_action">좋아요</string>
+    <string name="liked_local">기기에 좋아요 표시됨</string>
+    <string name="view_all">모두 보기</string>
+    <string name="external_action">다른 앱에서 열기</string>
+    <string name="save_playlist">재생목록에 저장</string>
+</resources>

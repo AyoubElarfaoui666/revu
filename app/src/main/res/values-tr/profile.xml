@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">Profili dışa aktar</string>
+    <string name="profile_export_detail">Kitaplık, aramalar, oynatma konumları, ayarlar ve öğrenilen tercihler</string>
+    <string name="profile_restore">Profili geri yükle</string>
+    <string name="profile_restore_detail">Değiştirmeden önce Rivu JSON dosyasını inceleyin</string>
+    <string name="profile_subs">Yalnızca abonelikleri al</string>
+    <string name="profile_subs_detail">Profili değiştirmeden NewPipe veya Rivu kanalları ekleyin</string>
+    <string name="profile_warning">Şifrelenmemiş JSON dosyası arama, izleme geçmişi, geri bildirim ve yapay zekâ tercihlerini içerir. Gizli tutun. İndirilen medya ve modeller bu cihazda kalır.</string>
+    <string name="profile_replace">Profil değiştirilsin mi?</string>
+    <string name="profile_counts">Abonelik %1$d · İzlenen %2$d\nBeğeni %3$d · Kayıt %4$d · Liste %5$d\nSinyal %6$d · Konum %7$d</string>
+    <string name="profile_replace_detail">Kitaplık, geçmiş, aramalar, ayarlar ve öğrenilen tercihler değiştirilecek. Saklamak için önce dışa aktarın. Yerel indirmeler kalır. Diğer medya ve modelleri gerekirse yeniden indirin.</string>
+    <string name="profile_legacy">Eski dosya. Konumlar ve akıllı keşif ayarları sıfırlanacak.</string>
+    <string name="profile_background">Dosyada açık olan arka planda keşif ve bildirimleri geri yükle</string>
+    <string name="profile_confirm">Profili değiştir</string>
+    <string name="profile_exported">Profil dışa aktarıldı</string>
+    <string name="profile_restored">Profil geri yüklendi</string>
+    <string name="profile_export_error">Aktarılamadı. Depolamayı ve 16 MB sınırını kontrol edin.</string>
+    <string name="profile_restore_error">Kaydedilemedi. Depolamayı kontrol edin.</string>
+    <string name="profile_invalid">En fazla 16 MB geçerli Rivu JSON dosyası seçin. Değişiklik yapılmadı.</string>
+    <string name="profile_partial">Kitaplık geri yüklendi. Arka plan ve yapay zekâ ayarlarını kontrol edin.</string>
+    <string name="resume_watching">İzlemeye devam et</string>
+    <string name="time_left">%1$s kaldı</string>
+    <string name="dismiss_resume">İzlemeye devam et bölümünü gizle</string>
+    <string name="local_library">Bu cihazdaki kitaplığınız</string>
+    <string name="transferred_download">Başka cihazdan · İndirmek için dokunun</string>
+</resources>

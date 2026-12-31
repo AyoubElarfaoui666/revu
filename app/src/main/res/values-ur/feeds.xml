@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">ریفریش کریں</string>
+    <string name="feed_more">مزید لوڈ کریں</string>
+    <string name="feed_latest">آپ کے چینلز کی نئی ویڈیوز</string>
+    <string name="top_songs">آپ کے سب سے زیادہ سنے گئے گانے</string>
+    <string name="top_songs_subtitle">سننے کی تعداد کے مطابق پلے لسٹ</string>
+    <string name="feed_no_live">کوئی لائیو نشریات نہیں ملیں</string>
+    <string name="feed_no_episodes">کوئی نئی قسط نہیں ملی</string>
+    <string name="feed_no_matches">ابھی کوئی نیا نتیجہ نہیں ہے</string>
+    <string name="feed_subscribe_hint">یہاں نئی ویڈیوز دیکھنے کے لیے کسی چینل کو سبسکرائب کریں۔</string>
+    <string name="feed_caught_up">آپ نے تمام نئی ویڈیوز دیکھ لی ہیں</string>
+    <string name="music_styles">موسیقی کی اصناف</string>
+</resources>

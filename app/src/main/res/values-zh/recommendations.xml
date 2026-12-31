@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">默认 · 快速轻量</string>
+    <string name="lite_info">在本机学习，耗电少，无需额外下载。</string>
+    <string name="ai_label">高级 · 多语言推荐</string>
+    <string name="ai_info">在本机关联不同语言的主题。可从 Hugging Face 下载模型。</string>
+    <string name="clear_rec">清空推荐缓存</string>
+    <string name="reset_rec">重置推荐偏好</string>
+    <string name="how_rec">观看时长、搜索、点赞、保存和订阅用于本地排序。YouTube 会收到内容请求和主题搜索。隐私模式暂停记录和学习，但保留手动保存和订阅。</string>
+    <string name="get_model">下载 AI 模型</string>
+    <string name="delete_model">删除 AI 模型</string>
+    <string name="pause_model">暂停</string>
+    <string name="resume_model">继续或重试</string>
+    <string name="storage_rec">已存储</string>
+    <string name="smart">智能发现</string>
+    <string name="smart_privacy">关闭 Rivu 后，应用可在符合条件的 Wi-Fi 下向 YouTube 请求所选主题和频道。个人资料和 AI 评分留在本机。可随时查看主题、暂停或关闭。</string>
+    <string name="smart_enable">允许后台发现</string>
+    <string name="smart_wifi">仅限已验证且不限流量的 Wi-Fi</string>
+    <string name="smart_power">仅在充电时</string>
+    <string name="smart_topics">根据兴趣和经常进行的活动允许的主题</string>
+    <string name="smart_budget">每日请求和流量上限</string>
+    <string name="smart_paused">因隐私设置已暂停</string>
+    <string name="smart_times">上次 %1$s · 下次可用 %2$s</string>
+    <string name="smart_refresh">立即刷新</string>
+    <string name="smart_new">显示新推荐</string>
+    <string name="smart_channel">为什么推荐此频道？</string>
+    <string name="reset_info">删除学习到的兴趣和反馈？屏蔽记录、历史记录和媒体库会保留。</string>
+    <string name="smart_public_feeds">用我的语言在 YouTube 上搜索普通视频、音乐、直播和播客</string>
+</resources>

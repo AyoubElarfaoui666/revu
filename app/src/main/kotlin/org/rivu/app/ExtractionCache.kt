@@ -60,7 +60,8 @@ internal class ExtractionCache<K, V>(
 
     fun invalidate(key: K) = synchronized(lock) {
         entries.remove(key)
-        pending.remove(key)?.task?.cancel()
+        // Other screens may still be waiting for this in-flight request. Share it
+        // until it completes. The last departing waiter still cancels abandoned work.
         Unit
     }
 }

@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">Tại sao có video này?</string>
+    <string name="more_similar">Hiện thêm video tương tự</string>
+    <string name="block_creator">Không đề xuất kênh này</string>
+    <string name="remove_rec">Xóa khỏi đề xuất</string>
+    <string name="negative_rec">Không quan tâm</string>
+    <string name="dislike_rec">Không thích</string>
+    <string name="add_topic">Thêm chủ đề</string>
+    <string name="undo_rec">Hoàn tác</string>
+    <string name="provider_order">Thứ tự gốc</string>
+    <string name="local_order">Thứ tự cá nhân hóa</string>
+    <string name="blocked_channels">Kênh đã chặn</string>
+    <string name="learning_pause">Tạm dừng học sở thích</string>
+    <string name="wifi_only">Chỉ tải qua Wi-Fi</string>
+</resources>

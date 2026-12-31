@@ -23,7 +23,7 @@ class LibraryJourneyTest {
     private fun persisted() { kotlinx.coroutines.runBlocking { LibraryStore(context).awaitWrites() } }
 
     @Test fun createPlaylistThroughUiAndKeepItAcrossActivityRestart() {
-        compose.onNodeWithContentDescription("Your library").performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.you)).performClick()
         compose.onNodeWithText("New playlist").performClick()
         compose.onNodeWithText("Playlist name").performTextInput("Weekend watching")
         compose.onNodeWithText("Create", useUnmergedTree = true).performClick()
@@ -79,7 +79,7 @@ class LibraryJourneyTest {
         persisted()
     }
     @Test fun themeSelectionPersistsAndSearchAcceptsText() {
-        compose.onNodeWithContentDescription("Your library").performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.you)).performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Dark").performClick()
         persisted()
@@ -91,7 +91,7 @@ class LibraryJourneyTest {
     }
 
     @Test fun feedPreviewPreferencePersists() {
-        compose.onNodeWithContentDescription("Your library").performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.you)).performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Playback in feeds").performScrollTo().performClick()
         compose.onNodeWithText("Off").performClick()

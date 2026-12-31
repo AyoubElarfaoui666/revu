@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">Exporter le profil</string>
+    <string name="profile_export_detail">Bibliothèque, recherches, progression, réglages et préférences apprises</string>
+    <string name="profile_restore">Restaurer un profil</string>
+    <string name="profile_restore_detail">Vérifiez le fichier JSON Rivu avant de remplacer ce profil</string>
+    <string name="profile_subs">Importer les abonnements seuls</string>
+    <string name="profile_subs_detail">Ajoutez des chaînes de NewPipe ou Rivu sans remplacer votre profil</string>
+    <string name="profile_warning">Ce fichier JSON non chiffré contient vos recherches, votre historique, vos avis et vos préférences IA. Conservez-le en lieu sûr. Les médias téléchargés et les modèles IA restent sur cet appareil.</string>
+    <string name="profile_replace">Remplacer ce profil ?</string>
+    <string name="profile_counts">%1$d abonnements · %2$d vidéos vues\n%3$d aimées · %4$d enregistrées · %5$d playlists\n%6$d signaux de visionnage · %7$d points de reprise</string>
+    <string name="profile_replace_detail">Votre bibliothèque, votre historique, vos recherches, vos réglages et vos recommandations seront remplacés. Exportez votre profil actuel pour le conserver. Vos téléchargements locaux restent disponibles. Téléchargez à nouveau les autres médias et modèles IA si nécessaire.</string>
+    <string name="profile_legacy">Ancien fichier. Les points de reprise et les réglages de découverte intelligente seront réinitialisés.</string>
+    <string name="profile_background">Réactiver la découverte en arrière-plan et les alertes activées dans ce fichier</string>
+    <string name="profile_confirm">Remplacer le profil</string>
+    <string name="profile_exported">Profil exporté</string>
+    <string name="profile_restored">Profil restauré</string>
+    <string name="profile_export_error">Échec de l’exportation. Vérifiez le stockage et la limite de 16 Mo.</string>
+    <string name="profile_restore_error">Échec de la restauration. Vérifiez le stockage disponible.</string>
+    <string name="profile_invalid">Choisissez un profil ou une bibliothèque Rivu au format JSON de 16 Mo maximum. Aucune modification.</string>
+    <string name="profile_partial">Bibliothèque restaurée. Vérifiez les réglages IA et les tâches en arrière-plan.</string>
+    <string name="resume_watching">Reprendre la lecture</string>
+    <string name="time_left">Il reste %1$s</string>
+    <string name="dismiss_resume">Masquer la reprise</string>
+    <string name="local_library">Votre bibliothèque sur cet appareil</string>
+    <string name="transferred_download">Autre appareil · Appuyez pour télécharger</string>
+</resources>

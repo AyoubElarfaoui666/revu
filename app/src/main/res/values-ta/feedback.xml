@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">இந்த வீடியோ ஏன்?</string>
+    <string name="more_similar">இதேபோல் மேலும் காட்டு</string>
+    <string name="block_creator">இந்தச் சேனலைப் பரிந்துரைக்க வேண்டாம்</string>
+    <string name="remove_rec">பரிந்துரைகளிலிருந்து அகற்று</string>
+    <string name="negative_rec">ஆர்வமில்லை</string>
+    <string name="dislike_rec">பிடிக்கவில்லை</string>
+    <string name="add_topic">தலைப்பைச் சேர்</string>
+    <string name="undo_rec">செயல்தவிர்</string>
+    <string name="provider_order">அசல் வரிசை</string>
+    <string name="local_order">தனிப்பட்ட வரிசை</string>
+    <string name="blocked_channels">தடுக்கப்பட்ட சேனல்கள்</string>
+    <string name="learning_pause">கற்றலை இடைநிறுத்து</string>
+    <string name="wifi_only">வைஃபை மூலம் மட்டும் பதிவிறக்கு</string>
+</resources>

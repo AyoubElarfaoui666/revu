@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">Стандартный · Быстрый и лёгкий</string>
+    <string name="lite_info">Обучение на устройстве без загрузок с низким расходом батареи.</string>
+    <string name="ai_label">Расширенный · Рекомендации на разных языках</string>
+    <string name="ai_info">Связывает темы на разных языках на устройстве. Модель можно скачать с Hugging Face.</string>
+    <string name="clear_rec">Очистить кеш рекомендаций</string>
+    <string name="reset_rec">Сбросить профиль рекомендаций</string>
+    <string name="how_rec">Время просмотра, поиск, лайки, сохранения и подписки влияют на порядок видео на устройстве. YouTube получает запросы, включая поиск тем. Приватный режим останавливает историю и обучение, сохраняя ручные подписки и сохранения.</string>
+    <string name="get_model">Скачать модель ИИ</string>
+    <string name="delete_model">Удалить модель ИИ</string>
+    <string name="pause_model">Пауза</string>
+    <string name="resume_model">Продолжить или повторить</string>
+    <string name="storage_rec">Занято</string>
+    <string name="smart">Умный поиск</string>
+    <string name="smart_privacy">При закрытом Rivu через подходящий Wi-Fi в YouTube отправляются запросы выбранных тем и каналов. Профиль и оценки ИИ остаются на устройстве. Можно проверить темы, приостановить или отключить поиск.</string>
+    <string name="smart_enable">Разрешить фоновый поиск</string>
+    <string name="smart_wifi">Только проверенный безлимитный Wi-Fi</string>
+    <string name="smart_power">Только при зарядке</string>
+    <string name="smart_topics">Разрешённые темы по интересам и частым действиям</string>
+    <string name="smart_budget">Суточный лимит запросов и трафика</string>
+    <string name="smart_paused">Остановлено настройками приватности</string>
+    <string name="smart_times">Последний раз %1$s · Доступно с %2$s</string>
+    <string name="smart_refresh">Обновить сейчас</string>
+    <string name="smart_new">Показать новые рекомендации</string>
+    <string name="smart_channel">Почему этот канал?</string>
+    <string name="reset_info">Удалить изученные интересы и отзывы? Блокировки, история и библиотека останутся.</string>
+    <string name="smart_public_feeds">Искать на YouTube обычные видео, музыку, трансляции и подкасты на моих языках</string>
+</resources>

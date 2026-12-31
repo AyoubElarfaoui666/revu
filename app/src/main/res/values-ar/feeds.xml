@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">تحديث</string>
+    <string name="feed_more">تحميل المزيد</string>
+    <string name="feed_latest">أحدث فيديوهات قنواتك</string>
+    <string name="top_songs">أكثر الأغاني استماعًا</string>
+    <string name="top_songs_subtitle">قائمة تشغيل حسب عدد مرات الاستماع</string>
+    <string name="feed_no_live">لا يوجد بث مباشر الآن</string>
+    <string name="feed_no_episodes">لم نعثر على حلقات حديثة</string>
+    <string name="feed_no_matches">لا توجد نتائج جديدة الآن</string>
+    <string name="feed_subscribe_hint">اشترك في قناة لمشاهدة أحدث فيديوهاتها هنا.</string>
+    <string name="feed_caught_up">شاهدت كل الجديد</string>
+    <string name="music_styles">الأنماط الموسيقية</string>
+</resources>

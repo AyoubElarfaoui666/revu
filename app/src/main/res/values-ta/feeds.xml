@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">புதுப்பி</string>
+    <string name="feed_more">மேலும் காட்டு</string>
+    <string name="feed_latest">உங்கள் சேனல்களின் புதிய வீடியோக்கள்</string>
+    <string name="top_songs">நீங்கள் அதிகம் கேட்ட பாடல்கள்</string>
+    <string name="top_songs_subtitle">கேட்ட எண்ணிக்கைப்படி பிளேலிஸ்ட்</string>
+    <string name="feed_no_live">நேரலைகள் இல்லை</string>
+    <string name="feed_no_episodes">புதிய அத்தியாயங்கள் இல்லை</string>
+    <string name="feed_no_matches">தற்போது புதிய முடிவுகள் இல்லை</string>
+    <string name="feed_subscribe_hint">புதிய வீடியோக்களை இங்கே பார்க்க சேனலில் குழுசேருங்கள்.</string>
+    <string name="feed_caught_up">புதிய வீடியோக்கள் அனைத்தையும் பார்த்துவிட்டீர்கள்</string>
+    <string name="music_styles">இசை வகைகள்</string>
+</resources>

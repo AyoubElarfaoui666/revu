@@ -19,6 +19,8 @@ class ProfileJourneyTest {
         val store=LibraryStore(context)
         val previous=store.read()
         try {
+            runBlocking { store.awaitWrites() }
+            store.write(LibraryData())
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 lateinit var vm:RivuViewModel
                 scenario.onActivity { vm=ViewModelProvider(it)[RivuViewModel::class.java] }
@@ -26,7 +28,12 @@ class ProfileJourneyTest {
                 scenario.onActivity {vm.navigate(Route(RouteKind.SETTINGS))}
                 compose.onNodeWithText("Recommendations & AI").performClick()
                 compose.onNodeWithText("AI models").performClick()
-                compose.onNode(hasText("AI") and isSelected()).assertExists()
+                // A clean install starts in Lite. Selecting AI changes the mode
+                // without downloading any model until the user explicitly opts in.
+                val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+                compose.onNode(hasText("Lite") and radio).assertIsSelected()
+                compose.onNode(hasText("AI") and radio).performScrollTo().performClick()
+                compose.onNode(hasText("AI") and radio).assertIsSelected()
                 ModeId.entries.forEach { mode ->
                     compose.onNode(hasText(mode.label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertExists()
                 }

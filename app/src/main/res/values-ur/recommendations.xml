@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">طے شدہ · تیز اور ہلکا</string>
+    <string name="lite_info">آلے پر سیکھتا ہے، کم بیٹری اور اضافی ڈاؤن لوڈ نہیں۔</string>
+    <string name="ai_label">جدید · کئی زبانوں میں تجاویز</string>
+    <string name="ai_info">آلے پر مختلف زبانوں کے موضوعات ملاتا ہے۔ Hugging Face سے اختیاری ڈاؤن لوڈ۔</string>
+    <string name="clear_rec">تجاویز کا کیش صاف کریں</string>
+    <string name="reset_rec">تجاویز کا پروفائل ری سیٹ کریں</string>
+    <string name="how_rec">دیکھنے کا وقت، تلاش، پسند، محفوظ ویڈیو اور سبسکرپشنز آلے پر ترتیب بناتے ہیں۔ موضوعات کی تلاش سمیت درخواستیں YouTube کو جاتی ہیں۔ نجی موڈ سرگزشت اور سیکھنا روکتا ہے، دستی طور پر محفوظ چیزیں اور سبسکرپشنز رہتی ہیں۔</string>
+    <string name="get_model">AI ماڈل ڈاؤن لوڈ کریں</string>
+    <string name="delete_model">AI ماڈل حذف کریں</string>
+    <string name="pause_model">توقف</string>
+    <string name="resume_model">جاری رکھیں یا دوبارہ کوشش کریں</string>
+    <string name="storage_rec">محفوظ</string>
+    <string name="smart">اسمارٹ تلاش</string>
+    <string name="smart_privacy">Rivu بند ہو تو موزوں وائی فائی پر منتخب موضوعات اور چینل YouTube سے مانگے جاتے ہیں۔ پروفائل اور AI اسکور آلے پر رہتے ہیں۔ موضوعات دیکھیں، روکیں یا بند کریں۔</string>
+    <string name="smart_enable">پس منظر میں تلاش کی اجازت دیں</string>
+    <string name="smart_wifi">صرف تصدیق شدہ لامحدود وائی فائی</string>
+    <string name="smart_power">صرف چارجنگ کے وقت</string>
+    <string name="smart_topics">دلچسپی اور مستقل سرگرمی سے منظور شدہ موضوعات</string>
+    <string name="smart_budget">روزانہ درخواستوں اور ڈیٹا کی حد</string>
+    <string name="smart_paused">رازداری کی وجہ سے توقف</string>
+    <string name="smart_times">پچھلی بار %1$s · اگلا موقع %2$s</string>
+    <string name="smart_refresh">ابھی تازہ کریں</string>
+    <string name="smart_new">نئی تجاویز دکھائیں</string>
+    <string name="smart_channel">یہ چینل کیوں؟</string>
+    <string name="reset_info">سیکھی گئی دلچسپی اور رائے مٹائیں؟ پابندیاں، سرگزشت اور لائبریری رہیں گی۔</string>
+    <string name="smart_public_feeds">میری زبانوں میں عام ویڈیوز، موسیقی، لائیو نشریات اور پوڈکاسٹ YouTube پر تلاش کریں</string>
+</resources>

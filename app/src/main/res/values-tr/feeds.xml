@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">Yenile</string>
+    <string name="feed_more">Daha fazla yükle</string>
+    <string name="feed_latest">Kanallarındaki son videolar</string>
+    <string name="top_songs">En çok dinlediklerin</string>
+    <string name="top_songs_subtitle">Dinleme sayısına göre çalma listesi</string>
+    <string name="feed_no_live">Canlı yayın bulunamadı</string>
+    <string name="feed_no_episodes">Yeni bölüm bulunamadı</string>
+    <string name="feed_no_matches">Şu anda yeni sonuç yok</string>
+    <string name="feed_subscribe_hint">Son videolarını burada görmek için bir kanala abone ol.</string>
+    <string name="feed_caught_up">Tüm yenilikleri gördün</string>
+    <string name="music_styles">Müzik türleri</string>
+</resources>

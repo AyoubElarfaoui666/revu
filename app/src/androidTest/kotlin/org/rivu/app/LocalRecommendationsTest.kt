@@ -83,6 +83,31 @@ class LocalRecommendationsTest {
         if(!files.installed.exists()) assertNull(engine.prepare(profile,home,null,pool))
         assertEquals(100,HybridRanker.rank(pool,profile,home).size)
     }
+    /** Supply the pinned A8M file in cache/encoder-test on a disposable Full emulator. */
+    @Test fun bundledRuntimesAndOfflineEncoderParity() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("verifyEncoder") == "true")
+        assertTrue("GGUF JNI library failed to load", AI_SUPPORTED)
+        assertTrue("ONNX Runtime failed to load", ONNX_SUPPORTED)
+        val folder = File(context.cacheDir, "encoder-test")
+        val model = ModelRegistry.bekkoA8mEncoder
+        assertTrue("Missing or invalid test model", model.valid(folder))
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val rows = JSONArray(assets.open("bekko-reference.json").bufferedReader().use { it.readText() })
+        assertTrue(rows.length() > 0)
+        openBekko(model.file(folder)).use { encoder ->
+            for (index in 0 until rows.length()) {
+                val row = rows.getJSONObject(index)
+                val vector = encoder.encode(listOf(row.getString("text"))).single()
+                val expected = row.getJSONArray("vector")
+                assertEquals(384, vector.size)
+                assertEquals(expected.length(), vector.size)
+                assertEquals(1.0, dot(vector, vector), .0001)
+                val similarity = dot(vector, FloatArray(vector.size) { expected.getDouble(it).toFloat() })
+                assertTrue("Reference $index similarity $similarity", similarity > .999)
+            }
+        }
+    }
+
     @Test fun modelRecoveryAndParity()=runBlocking {
         assumeTrue(AI_SUPPORTED && context.packageName.endsWith(".localtest"))
         val files=ModelFiles(context,this)

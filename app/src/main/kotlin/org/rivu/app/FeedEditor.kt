@@ -24,26 +24,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable internal fun FeedBar(vm: RivuViewModel) {
-    val tabs = vm.library.tabs
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
-            onClick = { vm.editing = UserFeed() },
-            enabled = vm.libraryReady,
-            modifier = Modifier.size(48.dp).testTag("create-feed-button"),
-        ) {
-            Icon(Icons.Default.Add, contentDescription = "Create a feed")
-        }
         DiscoveryTabs(
-            options = fixedTabs + tabs.map { it.name },
+            options = fixedTabs,
             selected = when (vm.route.destination) {
                 DestinationId.SUBS -> "Subs"
                 DestinationId.MUSIC -> "Music"
                 DestinationId.LIVE -> "Live"
                 DestinationId.PODCASTS -> "Podcasts"
-                DestinationId.CUSTOM_FEED -> vm.route.title.ifBlank { "Home" }
                 else -> "Home"
             },
         ) { name ->
@@ -53,13 +44,9 @@ import kotlinx.coroutines.launch
                 "Music" -> Route.music()
                 "Live" -> Route.live()
                 "Podcasts" -> Route.podcasts()
-                else -> tabs.firstOrNull { it.name == name }?.route() ?: return@DiscoveryTabs
+                else -> return@DiscoveryTabs
             }
-            if (route == vm.route && route.destination == DestinationId.CUSTOM_FEED) {
-                tabs.firstOrNull { it.route() == route }?.let { vm.editing = it }
-            } else {
-                vm.navigate(route, true)
-            }
+            vm.navigate(route, true)
         }
     }
 }
@@ -248,15 +235,12 @@ private val starterPrompts = listOf(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                mapOf(
-                    "" to "Any",
-                    "ar" to "Arabic",
-                    "ary" to "Darija",
-                    "fr" to "French",
-                    "en" to "English",
-                    "de" to "German",
-                    "es" to "Spanish",
-                ).forEach { (code, label) ->
+                (listOf("") + discoveryLanguages.keys).forEach { code ->
+                    val label = when (code) {
+                        "" -> androidx.compose.ui.res.stringResource(R.string.any_language)
+                        "ary" -> "Darija"
+                        else -> java.util.Locale.forLanguageTag(code).displayLanguage
+                    }
                     FilterChip(
                         selected = draft.language == code,
                         onClick = { draft = draft.copy(language = code) },

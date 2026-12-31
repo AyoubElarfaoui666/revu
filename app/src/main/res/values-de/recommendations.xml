@@ -44,4 +44,5 @@
     <string name="local_order">Personalisierte Reihenfolge</string>
     <string name="undo_rec">Rückgängig</string>
     <string name="reset_info">Interessen und Feedback löschen? Sperren, Verlauf und Bibliothek bleiben erhalten.</string>
+    <string name="smart_public_feeds">Auf YouTube nach allgemeinen Videos, Musik, Livestreams und Podcasts in meinen Sprachen suchen</string>
 </resources>

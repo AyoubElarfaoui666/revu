@@ -118,6 +118,8 @@ class DiscoveryPolicyTest {
         assertFalse(check(lastActive = now - 50 * HOUR, lastSuccess = now - 6 * HOUR).allowed)
         assertTrue(check(lastActive = now - 50 * HOUR, lastSuccess = now - 25 * HOUR).allowed)
         assertFalse(check(lastActive = now - 168 * HOUR, lastSuccess = now - 48 * HOUR).allowed)
+        assertTrue(check(o = opts.copy(publicFeeds = true), lastActive = now - 180 * HOUR, lastSuccess = now - 25 * HOUR).allowed)
+        assertFalse(check(o = opts.copy(publicFeeds = true), lastActive = now - 180 * HOUR, lastSuccess = now - 6 * HOUR).allowed)
         // Backoff honored
         assertFalse(check(backoff = now + 30 * 60_000L).allowed)
     }

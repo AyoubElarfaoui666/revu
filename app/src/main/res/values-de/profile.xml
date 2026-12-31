@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">Profil exportieren</string>
+    <string name="profile_export_detail">Mediathek, Suchanfragen, Wiedergabestand, Einstellungen und erlernte Vorlieben</string>
+    <string name="profile_restore">Profil wiederherstellen</string>
+    <string name="profile_restore_detail">Rivu-JSON vor dem Ersetzen prüfen</string>
+    <string name="profile_subs">Nur Abos importieren</string>
+    <string name="profile_subs_detail">Kanäle aus NewPipe oder Rivu zum Profil hinzufügen</string>
+    <string name="profile_warning">Diese unverschlüsselte JSON-Datei enthält Suchanfragen, Verlauf, Feedback und KI-Einstellungen. Privat aufbewahren. Medien und KI-Modelle bleiben auf diesem Gerät.</string>
+    <string name="profile_replace">Profil ersetzen?</string>
+    <string name="profile_counts">Abos %1$d · Angesehen %2$d\nGefällt mir %3$d · Gespeichert %4$d · Playlists %5$d\nSignale %6$d · Positionen %7$d</string>
+    <string name="profile_replace_detail">Mediathek, Verlauf, Suchanfragen, Einstellungen und erlernte Vorlieben werden ersetzt. Zum Behalten zuerst exportieren. Lokale Downloads bleiben. Andere Medien und KI-Modelle bei Bedarf neu laden.</string>
+    <string name="profile_legacy">Ältere Datei. Positionen und Einstellungen der intelligenten Suche werden zurückgesetzt.</string>
+    <string name="profile_background">Hintergrundsuche und Benachrichtigungen wie in der Datei aktivieren</string>
+    <string name="profile_confirm">Profil ersetzen</string>
+    <string name="profile_exported">Profil exportiert</string>
+    <string name="profile_restored">Profil wiederhergestellt</string>
+    <string name="profile_export_error">Export fehlgeschlagen. Speicherplatz und Grenze von 16 MB prüfen.</string>
+    <string name="profile_restore_error">Speichern fehlgeschlagen. Speicherplatz prüfen.</string>
+    <string name="profile_invalid">Gültige Rivu-JSON bis 16 MB wählen. Keine Änderung.</string>
+    <string name="profile_partial">Mediathek wiederhergestellt. Hintergrund- und KI-Einstellungen prüfen.</string>
+    <string name="resume_watching">Weiterschauen</string>
+    <string name="time_left">Noch %1$s</string>
+    <string name="dismiss_resume">Weiterschauen ausblenden</string>
+    <string name="local_library">Deine Mediathek auf diesem Gerät</string>
+    <string name="transferred_download">Von anderem Gerät · Zum Laden tippen</string>
+</resources>

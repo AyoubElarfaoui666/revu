@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">हा व्हिडिओ का?</string>
+    <string name="more_similar">असे आणखी दाखवा</string>
+    <string name="block_creator">हे चॅनल सुचवू नका</string>
+    <string name="remove_rec">शिफारशींमधून काढा</string>
+    <string name="negative_rec">रस नाही</string>
+    <string name="dislike_rec">नापसंत</string>
+    <string name="add_topic">विषय जोडा</string>
+    <string name="undo_rec">पूर्ववत करा</string>
+    <string name="provider_order">मूळ क्रम</string>
+    <string name="local_order">वैयक्तिक क्रम</string>
+    <string name="blocked_channels">ब्लॉक केलेली चॅनल</string>
+    <string name="learning_pause">आवडी शिकणे थांबवा</string>
+    <string name="wifi_only">फक्त वाय-फायवर डाउनलोड करा</string>
+</resources>

@@ -8,3 +8,9 @@
 -keep class org.rivu.app.Bekko { *; }
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
+
+# Room creates WorkManager's generated database by reflection. Retaining its
+# class name alone lets R8 full mode remove the no-argument constructor.
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    public <init>();
+}

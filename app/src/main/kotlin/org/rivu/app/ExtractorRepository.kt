@@ -83,7 +83,7 @@ class ExtractorRepository(country: String) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val streamPermits = Semaphore(3)
     private val metadataPermits = Semaphore(2)
-    private var region=country
+    @Volatile private var region = country
     // Metadata pages stay valid longer than signed media stream URLs.
     private val pages = ExtractionCache<Pair<String, Route>, FeedResult>(18, 10 * 60_000, scope)
     private val streams = ExtractionCache<String, StreamInfo>(16, 3 * 60_000, scope)
@@ -95,7 +95,10 @@ class ExtractorRepository(country: String) {
 
     suspend fun first(route: Route, onShortsBatch: suspend (List<Video>) -> Unit = {}): FeedResult {
         if(route.isLiveDiscovery() || route.kind==RouteKind.SHORTS || backgroundClient.get()!=null) return fetch(route,onShortsBatch)
-        return pages.get(region to route) { fetch(route,onShortsBatch) }
+        val key = region to route
+        // A channel page can outlive the five-minute broadcast verification window.
+        if (route.kind == RouteKind.CHANNEL && route.filter == "livestreams") pages.invalidate(key)
+        return pages.get(key) { fetch(route,onShortsBatch) }
     }
     fun invalidatePage(route:Route) { pages.invalidate(region to route) }
     private suspend fun fetch(route:Route,onShortsBatch:suspend (List<Video>)->Unit):FeedResult=extract {
@@ -107,7 +110,8 @@ class ExtractorRepository(country: String) {
                 // A new installation may have no followed or watched channels yet.
                 // Find creators from public search before falling back to starter channels.
                 val discovered = if (preferred.isEmpty()) cancellableResult {
-                    val query = service.searchQHFactory.fromQuery("short videos", listOf("all"), "")
+                    val language = discoveryLanguages[route.filter] ?: discoveryLanguages.getValue(deviceLanguage())
+                    val query = service.searchQHFactory.fromQuery(language.shorts, listOf("all"), "")
                     SearchInfo.getInfo(service, query).relatedItems.mapNotNull { item ->
                         when (item) {
                             is StreamInfoItem -> item.uploaderUrl
@@ -261,7 +265,7 @@ class ExtractorRepository(country: String) {
         }.filter { (!cursor.shortsOnly || it.short) && (!cursor.liveOnly || it.isLiveNow()) }
         FeedResult(FeedState(items = items, hasMore = Page.isValid(result.nextPage)), cursor.copy(page = result.nextPage))
     }
-    suspend fun suggestions(query: String): List<String> = suggestionCache.get(query) { extract { service.suggestionExtractor.suggestionList(query) } }
+    suspend fun suggestions(query: String): List<String> = suggestionCache.get("$region:$query") { extract { service.suggestionExtractor.suggestionList(query) } }
     suspend fun stream(url: String, priority: Boolean = true): StreamInfo {
         val canonical = canonicalVideoUrl(url)
         val permits = if (priority) streamPermits else metadataPermits
@@ -297,7 +301,7 @@ class ExtractorRepository(country: String) {
             if (!newPipeInitialized) {
                 synchronized(this) {
                     if (!newPipeInitialized) {
-                        NewPipe.init(ExtractorDownloader(), Localization("en", country), ContentCountry(country))
+                        NewPipe.init(ExtractorDownloader(), Localization(deviceLanguage(), country), ContentCountry(country))
                         currentCountry = country
                         newPipeInitialized = true
                         return
@@ -307,10 +311,10 @@ class ExtractorRepository(country: String) {
             setNewPipeCountry(country)
         }
         private fun setNewPipeCountry(country: String) {
-            if (currentCountry != country) {
+            if (currentCountry != country || NewPipe.getPreferredLocalization().languageCode != deviceLanguage()) {
                 synchronized(this) {
-                    if (currentCountry != country) {
-                        NewPipe.setPreferredContentCountry(ContentCountry(country))
+                    if (currentCountry != country || NewPipe.getPreferredLocalization().languageCode != deviceLanguage()) {
+                        NewPipe.setupLocalization(Localization(deviceLanguage(), country), ContentCountry(country))
                         currentCountry = country
                     }
                 }

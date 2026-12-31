@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">Aktualisieren</string>
+    <string name="feed_more">Mehr laden</string>
+    <string name="feed_latest">Neues von deinen Kanälen</string>
+    <string name="top_songs">Deine Top-Songs</string>
+    <string name="top_songs_subtitle">Playlist nach Anzahl der Wiedergaben</string>
+    <string name="feed_no_live">Keine Livestreams gefunden</string>
+    <string name="feed_no_episodes">Keine neuen Folgen gefunden</string>
+    <string name="feed_no_matches">Momentan keine neuen Treffer</string>
+    <string name="feed_subscribe_hint">Abonniere einen Kanal, um hier seine neuesten Videos zu sehen.</string>
+    <string name="feed_caught_up">Du bist auf dem neuesten Stand</string>
+    <string name="music_styles">Musikrichtungen</string>
+</resources>

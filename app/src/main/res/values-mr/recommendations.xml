@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">मूळ · जलद आणि हलके</string>
+    <string name="lite_info">डिव्हाइसवर शिकते. कमी बॅटरी, अतिरिक्त डाउनलोड नाही.</string>
+    <string name="ai_label">प्रगत · अनेक भाषांत शिफारसी</string>
+    <string name="ai_info">डिव्हाइसवर विविध भाषांतील विषय जोडते. Hugging Face वरून ऐच्छिक डाउनलोड.</string>
+    <string name="clear_rec">शिफारस कॅशे हटवा</string>
+    <string name="reset_rec">शिफारस प्रोफाइल रीसेट करा</string>
+    <string name="how_rec">पाहण्याचा वेळ, शोध, आवडी, जतन केलेले व्हिडिओ आणि सदस्यता स्थानिक क्रम ठरवतात. विषय शोधासह विनंत्या YouTube ला जातात. खाजगी मोड इतिहास आणि शिकणे थांबवतो. स्वतः जतन केलेले व्हिडिओ आणि सदस्यता राहतात.</string>
+    <string name="get_model">AI मॉडेल डाउनलोड करा</string>
+    <string name="delete_model">AI मॉडेल हटवा</string>
+    <string name="pause_model">थांबवा</string>
+    <string name="resume_model">पुढे चला किंवा पुन्हा प्रयत्न करा</string>
+    <string name="storage_rec">साठवलेले</string>
+    <string name="smart">स्मार्ट शोध</string>
+    <string name="smart_privacy">Rivu बंद असताना योग्य वाय-फायवर निवडलेले विषय आणि चॅनेल YouTube कडून मागवले जातात. प्रोफाइल आणि AI गुण डिव्हाइसवर राहतात. विषय तपासा, थांबवा किंवा बंद करा.</string>
+    <string name="smart_enable">पार्श्वभूमीतील शोधाला परवानगी द्या</string>
+    <string name="smart_wifi">फक्त पडताळलेले अमर्याद वाय-फाय</string>
+    <string name="smart_power">फक्त चार्ज करताना</string>
+    <string name="smart_topics">आवडी आणि नियमित कृतींवर आधारित अनुमत विषय</string>
+    <string name="smart_budget">दैनिक विनंती आणि डेटा मर्यादा</string>
+    <string name="smart_paused">गोपनीयतेमुळे थांबले</string>
+    <string name="smart_times">मागील %1$s · पुढील संधी %2$s</string>
+    <string name="smart_refresh">आता रीफ्रेश करा</string>
+    <string name="smart_new">नवीन शिफारसी दाखवा</string>
+    <string name="smart_channel">हे चॅनेल का?</string>
+    <string name="reset_info">शिकलेल्या आवडी आणि अभिप्राय हटवायचे? ब्लॉक, इतिहास आणि लायब्ररी राहतील.</string>
+    <string name="smart_public_feeds">माझ्या भाषांमध्ये सामान्य व्हिडिओ, संगीत, थेट प्रक्षेपण आणि पॉडकास्ट YouTube वर शोधा</string>
+</resources>

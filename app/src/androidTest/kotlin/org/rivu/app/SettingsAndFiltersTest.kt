@@ -33,9 +33,11 @@ class SettingsAndFiltersTest {
         var selected = ""
         var mode = QualityMode.AUTO
         compose.setContent {
-            RivuTheme("dark") { PlayerSettingsSheet("Auto", QualityMode.AUTO, listOf("1080p", "720p", "360p"), null, { value, choice -> selected = value; mode = choice }, {}) }
+            RivuTheme("dark") { PlayerSettingsSheet("Auto", QualityMode.AUTO, listOf("1080p60", "720p", "360p"), null, { value, choice -> selected = value; mode = choice }, {}) }
         }
         compose.onNodeWithText("Quality").performClick()
+        compose.onNodeWithText("Quality for current video").assertIsDisplayed()
+        compose.onNodeWithText("Auto (recommended)").assertIsDisplayed()
         compose.onNodeWithText("Advanced").performClick()
         compose.onNodeWithText("720p").performClick()
         compose.runOnIdle { assertEquals("720p", selected); assertEquals(QualityMode.ADVANCED, mode) }
@@ -49,7 +51,7 @@ class SettingsAndFiltersTest {
         compose.onNodeWithText("Data saver").assertIsSelected()
         compose.onNodeWithText("Advanced").performClick()
         compose.onNodeWithContentDescription("Back to playback settings").performClick()
-        compose.onNodeWithText("Quality for this video").assertIsDisplayed()
+        compose.onNodeWithText("Quality for current video").assertIsDisplayed()
     }
 
     @Test fun speedPresetChangesTheRealPlayer() {

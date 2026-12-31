@@ -20,3 +20,6 @@ dist/
 *.jks
 *.keystore
 *.p12
+
+# Local preflight reports and device logs
+/verification/

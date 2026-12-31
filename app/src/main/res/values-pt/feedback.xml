@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">Por que este vídeo?</string>
+    <string name="more_similar">Mostrar mais como este</string>
+    <string name="block_creator">Não recomendar este canal</string>
+    <string name="remove_rec">Remover das recomendações</string>
+    <string name="negative_rec">Não tenho interesse</string>
+    <string name="dislike_rec">Não gostei</string>
+    <string name="add_topic">Adicionar tema</string>
+    <string name="undo_rec">Desfazer</string>
+    <string name="provider_order">Ordem original</string>
+    <string name="local_order">Ordem personalizada</string>
+    <string name="blocked_channels">Canais bloqueados</string>
+    <string name="learning_pause">Pausar aprendizado</string>
+    <string name="wifi_only">Baixar apenas por Wi-Fi</string>
+</resources>

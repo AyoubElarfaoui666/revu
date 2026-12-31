@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">Export profile</string>
+    <string name="profile_export_detail">Library, searches, playback progress, settings and what Rivu learned</string>
+    <string name="profile_restore">Restore profile</string>
+    <string name="profile_restore_detail">Review a Rivu JSON file before replacing this profile</string>
+    <string name="profile_subs">Import subscriptions only</string>
+    <string name="profile_subs_detail">Add channels from NewPipe or Rivu without replacing your profile</string>
+    <string name="profile_warning">This unencrypted JSON file contains private information, including searches, watch history, feedback and AI preferences. Save it somewhere private. Downloaded media and AI model files stay on this device.</string>
+    <string name="profile_replace">Replace this profile?</string>
+    <string name="profile_counts">%1$d subscriptions · %2$d watched\n%3$d liked · %4$d saved · %5$d playlists\n%6$d viewing signals · %7$d resume points</string>
+    <string name="profile_replace_detail">This replaces your library, history, searches, settings and learned recommendations. Export your current profile first if you want to keep it. Local downloads stay here. Download media and AI models again as needed.</string>
+    <string name="profile_legacy">Older library file. Resume points and Smart Discovery settings will reset.</string>
+    <string name="profile_background">Restore background discovery and alerts that were on in this file</string>
+    <string name="profile_confirm">Replace profile</string>
+    <string name="profile_exported">Profile exported</string>
+    <string name="profile_restored">Profile restored</string>
+    <string name="profile_export_error">Could not save profile. Check storage and the 16 MB limit.</string>
+    <string name="profile_restore_error">Could not save this profile. Check storage and try again.</string>
+    <string name="profile_invalid">Choose a valid Rivu profile or library JSON file up to 16 MB. Nothing changed.</string>
+    <string name="profile_partial">Library restored. Check background and AI settings before continuing.</string>
+    <string name="resume_watching">Continue watching</string>
+    <string name="time_left">%1$s left</string>
+    <string name="dismiss_resume">Dismiss continue watching</string>
+    <string name="local_library">Your library on this device</string>
+    <string name="transferred_download">From another device · Tap to download</string>
+</resources>

@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">この動画が表示される理由</string>
+    <string name="more_similar">似た動画をもっと表示</string>
+    <string name="block_creator">このチャンネルをおすすめに表示しない</string>
+    <string name="remove_rec">おすすめから削除</string>
+    <string name="negative_rec">興味なし</string>
+    <string name="dislike_rec">低評価</string>
+    <string name="add_topic">トピックを追加</string>
+    <string name="undo_rec">元に戻す</string>
+    <string name="provider_order">元の順序</string>
+    <string name="local_order">自分向けの順序</string>
+    <string name="blocked_channels">ブロックしたチャンネル</string>
+    <string name="learning_pause">学習を一時停止</string>
+    <string name="wifi_only">Wi-Fi 接続時のみダウンロード</string>
+</resources>

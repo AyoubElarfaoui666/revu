@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">更新</string>
+    <string name="feed_more">もっと見る</string>
+    <string name="feed_latest">登録チャンネルの最新動画</string>
+    <string name="top_songs">よく聴く曲</string>
+    <string name="top_songs_subtitle">再生回数順のプレイリスト</string>
+    <string name="feed_no_live">配信中のライブはありません</string>
+    <string name="feed_no_episodes">最近のエピソードはありません</string>
+    <string name="feed_no_matches">新しい結果はありません</string>
+    <string name="feed_subscribe_hint">チャンネルに登録すると、ここに最新の動画が表示されます。</string>
+    <string name="feed_caught_up">最新の動画は以上です</string>
+    <string name="music_styles">音楽のジャンル</string>
+</resources>

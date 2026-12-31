@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">プロフィールを書き出す</string>
+    <string name="profile_export_detail">ライブラリ、検索、再生位置、設定、学習した好み</string>
+    <string name="profile_restore">プロフィールを復元</string>
+    <string name="profile_restore_detail">置き換える前に Rivu の JSON を確認</string>
+    <string name="profile_subs">登録チャンネルのみ読み込む</string>
+    <string name="profile_subs_detail">プロフィールを残して NewPipe または Rivu からチャンネルを追加</string>
+    <string name="profile_warning">暗号化されていない JSON に検索・再生履歴、評価、AI 設定が含まれます。安全な場所に保存してください。ダウンロード済みのメディアと AI モデルはこの端末に残ります。</string>
+    <string name="profile_replace">プロフィールを置き換えますか？</string>
+    <string name="profile_counts">登録 %1$d · 視聴済み %2$d\n高評価 %3$d · 保存済み %4$d · 再生リスト %5$d\n視聴データ %6$d · 再開位置 %7$d</string>
+    <string name="profile_replace_detail">ライブラリ、履歴、検索、設定、学習した好みを置き換えます。残す場合は先に書き出してください。端末のダウンロードは残ります。他のメディアと AI モデルは必要に応じて再ダウンロードしてください。</string>
+    <string name="profile_legacy">旧形式のため再生位置とスマート検索設定がリセットされます。</string>
+    <string name="profile_background">ファイルで有効だったバックグラウンド検索と通知を復元</string>
+    <string name="profile_confirm">置き換える</string>
+    <string name="profile_exported">書き出しました</string>
+    <string name="profile_restored">復元しました</string>
+    <string name="profile_export_error">書き出せません。空き容量と上限 16 MB を確認してください。</string>
+    <string name="profile_restore_error">保存できません。空き容量を確認してください。</string>
+    <string name="profile_invalid">16 MB 以下の有効な Rivu JSON を選択してください。変更はありません。</string>
+    <string name="profile_partial">ライブラリを復元しました。バックグラウンドと AI の設定を確認してください。</string>
+    <string name="resume_watching">続きを見る</string>
+    <string name="time_left">残り %1$s</string>
+    <string name="dismiss_resume">続きを見るを非表示</string>
+    <string name="local_library">この端末のライブラリ</string>
+    <string name="transferred_download">他の端末から · タップしてダウンロード</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">Làm mới</string>
+    <string name="feed_more">Tải thêm</string>
+    <string name="feed_latest">Video mới từ các kênh của bạn</string>
+    <string name="top_songs">Bài hát nghe nhiều nhất</string>
+    <string name="top_songs_subtitle">Danh sách theo lượt nghe</string>
+    <string name="feed_no_live">Không tìm thấy buổi phát trực tiếp</string>
+    <string name="feed_no_episodes">Không có tập mới</string>
+    <string name="feed_no_matches">Hiện chưa có kết quả mới</string>
+    <string name="feed_subscribe_hint">Đăng ký một kênh để xem video mới nhất tại đây.</string>
+    <string name="feed_caught_up">Bạn đã xem hết nội dung mới</string>
+    <string name="music_styles">Thể loại nhạc</string>
+</resources>

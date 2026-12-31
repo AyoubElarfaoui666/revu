@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">প্রোফাইল রপ্তানি</string>
+    <string name="profile_export_detail">লাইব্রেরি, অনুসন্ধান, দেখার অগ্রগতি, সেটিংস ও শেখা পছন্দ</string>
+    <string name="profile_restore">প্রোফাইল ফিরিয়ে আনুন</string>
+    <string name="profile_restore_detail">বদলানোর আগে Rivu JSON দেখুন</string>
+    <string name="profile_subs">শুধু সাবস্ক্রিপশন আমদানি</string>
+    <string name="profile_subs_detail">প্রোফাইল না বদলে NewPipe বা Rivu থেকে চ্যানেল যোগ করুন</string>
+    <string name="profile_warning">এই এনক্রিপ্ট না করা JSON ফাইলে অনুসন্ধান, দেখার ইতিহাস, মতামত ও AI পছন্দ আছে। গোপনে রাখুন। ডাউনলোড ও AI মডেল এই ডিভাইসেই থাকবে।</string>
+    <string name="profile_replace">প্রোফাইল বদলাবেন?</string>
+    <string name="profile_counts">সাবস্ক্রিপশন %1$d · দেখা %2$d\nপছন্দ %3$d · সংরক্ষিত %4$d · প্লেলিস্ট %5$d\nসংকেত %6$d · অবস্থান %7$d</string>
+    <string name="profile_replace_detail">লাইব্রেরি, ইতিহাস, অনুসন্ধান, সেটিংস ও শেখা পছন্দ বদলে যাবে। আগেরটি রাখতে আগে রপ্তানি করুন। স্থানীয় ডাউনলোড থাকবে। প্রয়োজনে অন্য মিডিয়া ও AI মডেল আবার ডাউনলোড করুন।</string>
+    <string name="profile_legacy">পুরোনো ফাইল। দেখার অবস্থান ও স্মার্ট অনুসন্ধানের সেটিংস রিসেট হবে।</string>
+    <string name="profile_background">ফাইলে চালু থাকা ব্যাকগ্রাউন্ড অনুসন্ধান ও বিজ্ঞপ্তি ফিরিয়ে আনুন</string>
+    <string name="profile_confirm">প্রোফাইল বদলান</string>
+    <string name="profile_exported">প্রোফাইল রপ্তানি হয়েছে</string>
+    <string name="profile_restored">প্রোফাইল ফিরে এসেছে</string>
+    <string name="profile_export_error">রপ্তানি হয়নি। জায়গা ও 16 MB সীমা দেখুন।</string>
+    <string name="profile_restore_error">সেভ হয়নি। খালি জায়গা দেখুন।</string>
+    <string name="profile_invalid">16 MB পর্যন্ত বৈধ Rivu JSON বাছুন। কিছু বদলায়নি।</string>
+    <string name="profile_partial">লাইব্রেরি ফিরে এসেছে। ব্যাকগ্রাউন্ড ও AI সেটিংস দেখুন।</string>
+    <string name="resume_watching">দেখা চালিয়ে যান</string>
+    <string name="time_left">%1$s বাকি</string>
+    <string name="dismiss_resume">দেখা চালিয়ে যান লুকান</string>
+    <string name="local_library">এই ডিভাইসের লাইব্রেরি</string>
+    <string name="transferred_download">অন্য ডিভাইস থেকে · ডাউনলোড করতে ট্যাপ করুন</string>
+</resources>

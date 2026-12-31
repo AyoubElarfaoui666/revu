@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">Xuất hồ sơ</string>
+    <string name="profile_export_detail">Thư viện, tìm kiếm, tiến độ, cài đặt và sở thích đã học</string>
+    <string name="profile_restore">Khôi phục hồ sơ</string>
+    <string name="profile_restore_detail">Xem tệp JSON Rivu trước khi thay thế</string>
+    <string name="profile_subs">Chỉ nhập kênh đăng ký</string>
+    <string name="profile_subs_detail">Thêm kênh từ NewPipe hoặc Rivu và giữ hồ sơ</string>
+    <string name="profile_warning">JSON không mã hóa chứa tìm kiếm, lịch sử xem, phản hồi và tùy chọn AI. Hãy giữ kín. Nội dung tải xuống và mô hình AI vẫn ở thiết bị này.</string>
+    <string name="profile_replace">Thay hồ sơ này?</string>
+    <string name="profile_counts">Đăng ký %1$d · Đã xem %2$d\nĐã thích %3$d · Đã lưu %4$d · Danh sách phát %5$d\nTín hiệu %6$d · Vị trí %7$d</string>
+    <string name="profile_replace_detail">Thư viện, lịch sử, tìm kiếm, cài đặt và sở thích đã học sẽ bị thay thế. Hãy xuất trước nếu muốn giữ. Các bản tải xuống hiện tại vẫn còn. Tải lại nội dung khác và mô hình AI nếu cần.</string>
+    <string name="profile_legacy">Tệp cũ. Vị trí và cài đặt khám phá thông minh sẽ đặt lại.</string>
+    <string name="profile_background">Khôi phục khám phá nền và thông báo đã bật trong tệp</string>
+    <string name="profile_confirm">Thay hồ sơ</string>
+    <string name="profile_exported">Đã xuất hồ sơ</string>
+    <string name="profile_restored">Đã khôi phục hồ sơ</string>
+    <string name="profile_export_error">Không thể xuất. Kiểm tra dung lượng và giới hạn 16 MB.</string>
+    <string name="profile_restore_error">Không thể lưu. Kiểm tra dung lượng.</string>
+    <string name="profile_invalid">Chọn JSON Rivu hợp lệ tối đa 16 MB. Không có thay đổi.</string>
+    <string name="profile_partial">Đã khôi phục thư viện. Kiểm tra cài đặt AI và tác vụ nền.</string>
+    <string name="resume_watching">Xem tiếp</string>
+    <string name="time_left">Còn %1$s</string>
+    <string name="dismiss_resume">Ẩn Xem tiếp</string>
+    <string name="local_library">Thư viện trên thiết bị này</string>
+    <string name="transferred_download">Từ thiết bị khác · Nhấn để tải</string>
+</resources>

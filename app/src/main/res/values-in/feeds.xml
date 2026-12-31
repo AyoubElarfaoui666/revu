@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">Muat ulang</string>
+    <string name="feed_more">Muat lebih banyak</string>
+    <string name="feed_latest">Terbaru dari channel Anda</string>
+    <string name="top_songs">Lagu teratas Anda</string>
+    <string name="top_songs_subtitle">Playlist berdasarkan jumlah pemutaran</string>
+    <string name="feed_no_live">Tidak ada siaran langsung</string>
+    <string name="feed_no_episodes">Tidak ada episode terbaru</string>
+    <string name="feed_no_matches">Belum ada hasil baru</string>
+    <string name="feed_subscribe_hint">Subscribe ke channel untuk melihat video terbarunya di sini.</string>
+    <string name="feed_caught_up">Anda sudah melihat semua video terbaru</string>
+    <string name="music_styles">Genre musik</string>
+</resources>

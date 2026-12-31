@@ -85,52 +85,38 @@ class AllModesAndFeedAndroidTest {
         }
     }
 
-    @Test fun ownedCategoryBarAndCreateFeedLifecycle() {
+    @Test fun topNavBarShowsOnlyFiveFixedTabsWithoutPlusOrCustomFeeds() {
         val store = LibraryStore(context)
         val previous = store.read()
         try {
-            store.write(previous.copy(custom = emptyList(), searches = listOf("best", "Funniest ever")))
+            val savedCustom = UserFeed(id = "usr-1", name = "Deutsch AR", topic = "German A1", origin = "user")
+            store.write(previous.copy(custom = listOf(savedCustom), searches = listOf("best", "Funniest ever")))
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 lateinit var vm: RivuViewModel
                 scenario.onActivity { vm = ViewModelProvider(it)[RivuViewModel::class.java] }
                 compose.waitUntil(30_000) { vm.libraryReady }
 
-                // Exactly the 5 fixed tabs + leading + button; zero generated chips
-                compose.onNodeWithContentDescription("Create a feed").assertExists()
-                fixedTabs.forEach { tab ->
-                    compose.onNodeWithTag("feed-tabs").performScrollToNode(hasText(tab))
-                    compose.onAllNodesWithText(tab).onFirst().assertExists()
+                // Exactly the 5 fixed tabs (Home, Subs, Music, Live, Podcasts); NO + button and NO custom feeds.
+                compose.onAllNodesWithContentDescription("Create a feed").assertCountEquals(0)
+                compose.onAllNodesWithTag("create-feed-button").assertCountEquals(0)
+                val barBounds = compose.onNodeWithTag("feed-tabs").assertIsDisplayed().getUnclippedBoundsInRoot()
+                val tabBounds = fixedTabs.map { tab ->
+                    compose.onNode(hasText(tab) and hasAnyAncestor(hasTestTag("feed-tabs")))
+                        .assertIsDisplayed()
+                        .getUnclippedBoundsInRoot()
                 }
+                // Full-width distribution: Home aligns near left edge, Podcasts reaches right edge with no free space.
+                assertTrue("Expected Home near left edge: bar=$barBounds home=${tabBounds.first()}", (tabBounds.first().left - barBounds.left).value <= 16f)
+                assertTrue("Expected Podcasts near right edge with no free space: bar=$barBounds podcasts=${tabBounds.last()}", (barBounds.right - tabBounds.last().right).value <= 16f)
+                assertTrue("Expected non-overlapping left-to-right tabs", tabBounds.zipWithNext().all { (a, b) -> a.right <= b.left })
+                compose.onNodeWithText("Deutsch AR").assertDoesNotExist()
                 compose.onNodeWithText("Funniest ever").assertDoesNotExist()
                 compose.onNodeWithText("best").assertDoesNotExist()
-
-                // Open Create a feed sheet, enter structured natural language, then Cancel -> no tab added
-                compose.onNodeWithContentDescription("Create a feed").performClick()
-                compose.onNodeWithTag("feed-editor-sheet").assertExists()
-                compose.onNodeWithTag("feed-description-input")
-                    .performTextInput("German A1 lessons explained in Arabic under 15 minutes")
-                compose.onNodeWithTag("feed-topic-input").performScrollTo().assertTextContains("German A1")
-                compose.onNodeWithTag("feed-duration-input").performScrollTo().assertTextContains("900")
-                compose.onNodeWithText("Cancel").performScrollTo().performClick()
+                compose.onNode(hasText("Music") and hasAnyAncestor(hasTestTag("feed-tabs"))).performClick()
+                compose.waitUntil(10_000) { vm.route.isMusicDestination() }
                 compose.waitForIdle()
-                assertTrue(vm.library.tabs.isEmpty())
-
-                // Create and save custom feed -> appears after Podcasts
-                compose.onNodeWithContentDescription("Create a feed").performClick()
-                compose.onNodeWithTag("feed-description-input")
-                    .performTextInput("German A1 lessons explained in Arabic under 15 minutes")
-                compose.onNodeWithTag("feed-name-input").performScrollTo().performTextClearance()
-                compose.onNodeWithTag("feed-name-input").performScrollTo().performTextInput("Deutsch AR")
-                compose.onNodeWithTag("feed-save-button").performScrollTo().performClick()
-                compose.waitUntil(10_000) { vm.library.tabs.any { it.name == "Deutsch AR" } }
-                compose.onNodeWithTag("feed-tabs").performScrollToNode(hasText("Deutsch AR"))
-                compose.onNodeWithText("Deutsch AR").assertExists()
-
-                // Deleting active custom feed returns to Home and offers Undo
-                scenario.onActivity { vm.deleteFeed(vm.library.tabs.first { it.name == "Deutsch AR" }) }
-                compose.waitUntil(10_000) { vm.route == Route(RouteKind.HOME) }
-                assertTrue(vm.library.tabs.isEmpty())
-                assertNotNull(vm.undo)
+                compose.onNodeWithText("Music styles").assertDoesNotExist()
+                compose.onNodeWithText("Arabic Classics").assertDoesNotExist()
             }
         } finally {
             runBlocking { store.awaitWrites() }
@@ -186,7 +172,11 @@ class AllModesAndFeedAndroidTest {
             val scheduled = wm.getWorkInfosForUniqueWork(Discovery.PERIODIC).get()
             assertTrue("Expected scheduled periodic work", scheduled.any { !it.state.isFinished })
 
+            discovery.scheduleAfterClose(profile)
+            discovery.scheduleAfterClose(profile)
+            assertEquals(1, wm.getWorkInfosForUniqueWork(Discovery.AFTER_CLOSE).get().count { !it.state.isFinished })
             discovery.configure(DiscoveryOptions(enabled = false), profile)
+            assertTrue(wm.getWorkInfosForUniqueWork(Discovery.AFTER_CLOSE).get().all { it.state.isFinished })
             val afterRevoke = wm.getWorkInfosForUniqueWork(Discovery.PERIODIC).get()
             assertTrue("Expected cancelled periodic work", afterRevoke.all { it.state == WorkInfo.State.CANCELLED || it.state.isFinished })
             // Zero feedback loop: library snapshot untouched

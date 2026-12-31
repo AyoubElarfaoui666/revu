@@ -85,7 +85,8 @@ data class Preferences(
 fun LibraryData.actionIds() = (
     liked.take(200).map { "L" + canonicalVideoUrl(it.url) } +
         saved.take(200).map { "S" + canonicalVideoUrl(it.url) } +
-        subscriptions.take(500).map { "C" + canonicalChannelUrl(it.url) }
+        subscriptions.take(500).map { "C" + canonicalChannelUrl(it.url) } +
+        playlists.asSequence().flatMap { it.videos.asSequence() }.map { "P" + canonicalVideoUrl(it.url) }.distinct().take(500).toList()
     ).toSet()
 
 fun LibraryData.profile(): LibraryData {
@@ -96,6 +97,7 @@ fun LibraryData.profile(): LibraryData {
             enabled = false,
             blocked = p.blocked,
             hidden = p.hidden,
+            muted = p.muted,
             languages = p.languages,
             excludedLanguages = p.excludedLanguages,
             privateMode = p.privateMode,
@@ -106,17 +108,27 @@ fun LibraryData.profile(): LibraryData {
     )
     fun allowed(key: String, legacyKey: String = key) =
         p.actions == null || key in p.actions || legacyKey in p.actions
-    val watched = signals.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) }
-    val blockedChannelIds = p.blocked.mapNotNull(::channelId).toSet()
+    val watched = RecommendationEngine.signalsByVideo(this)
+    fun positive(v: Video): Boolean {
+        val signal = watched[canonicalVideoUrl(v.url)]
+        return signal?.dismissed != true && signal?.skipped != true && !RecommendationEngine.suppressedVideo(v, p)
+    }
     return copy(
-        liked = liked.take(200).filter { allowed("L" + canonicalVideoUrl(it.url), "L" + it.url) },
-        saved = saved.take(200).filter { allowed("S" + canonicalVideoUrl(it.url), "S" + it.url) },
+        liked = liked.take(200).filter { positive(it) && allowed("L" + canonicalVideoUrl(it.url), "L" + it.url) },
+        saved = saved.take(200).filter { positive(it) && allowed("S" + canonicalVideoUrl(it.url), "S" + it.url) },
         subscriptions = subscriptions.filter { sub ->
             val canon = canonicalChannelUrl(sub.url)
-            val cid = channelId(sub.url)
-            allowed("C$canon", "C${sub.url}") && sub.url !in p.blocked && canon !in p.blocked && (cid == null || cid !in blockedChannelIds)
+            allowed("C$canon", "C${sub.url}") && !RecommendationEngine.suppressedChannel(sub.url, p)
         },
-        history = history.filter { canonicalVideoUrl(it.url) in watched },
+        playlists = playlists.mapNotNull { playlist ->
+            val tracks = playlist.videos.filter { allowed("P" + canonicalVideoUrl(it.url)) && positive(it) }
+            if (tracks.isEmpty()) null else playlist.copy(videos = tracks)
+        },
+        history = history.filter { canonicalVideoUrl(it.url) in watched && positive(it) },
+        signals = watched.values.filter { s ->
+            s.dismissed || s.skipped || (canonicalVideoUrl(s.url) !in p.hidden &&
+                !RecommendationEngine.suppressedChannel(s.authorUrl, p))
+        },
         searches = p.queries ?: searches,
     )
 }

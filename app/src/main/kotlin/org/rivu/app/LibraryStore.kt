@@ -22,23 +22,61 @@ class LibraryStore(context: Context) {
         while (completed.get() < generation) delay(10)
     }
     fun read(): LibraryData = runCatching {
-        val o = JSONObject(prefs.getString("library", "{}")!!)
+        decode(JSONObject(prefs.getString("library", "{}")!!))
+    }.getOrElse { LibraryData() }
+
+    internal fun decode(o: JSONObject, portable: Boolean = false) =
         LibraryData(
             history = videos(o.optJSONArray("history")), saved = videos(o.optJSONArray("saved")), liked = videos(o.optJSONArray("liked")),
             subscriptions = records(o.optJSONArray("subscriptions")) { Subscription(canonicalChannelUrl(it.getString("url")), it.getString("name"), it.optString("avatar")) },
             playlists = records(o.optJSONArray("playlists")) { SavedPlaylist(it.getString("id"), it.getString("name"), videos(it.optJSONArray("videos"))) },
-            downloads = records(o.optJSONArray("downloads")) { DownloadEntry(it.getLong("id"), video(it.getJSONObject("video"))) },
+            downloads = records(o.optJSONArray("downloads")) {
+                DownloadEntry(
+                    id = it.getLong("id"),
+                    video = video(it.getJSONObject("video")),
+                    label = it.optString("label"),
+                    mime = it.optString("mime"),
+                    fileUri = it.optString("fileUri"),
+                    isAudioOnly = it.optBoolean("isAudioOnly"),
+                    state = runCatching { DownloadState.valueOf(it.optString("state", DownloadState.LEGACY.name)) }.getOrDefault(DownloadState.LEGACY),
+                )
+            }.map { if (portable) it else withDownloadState(it) },
             searches = o.optJSONArray("searches")?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? String } }.orEmpty(),
-            theme = o.optString("theme", "system"), country = o.optString("country", java.util.Locale.getDefault().country.takeIf{it.length==2} ?: "MA"), autoplay = o.optBoolean("autoplay", false),
+            theme = o.optString("theme", "system"), country = validRegion(o.optString("country")), autoplay = o.optBoolean("autoplay", false),
             signals = records(o.optJSONArray("signals")) { ViewSignal(canonicalVideoUrl(it.getString("url")), it.optLong("watchedMs"), it.optLong("updatedAt"), it.optBoolean("skipped"),
-                it.optString("title"), it.optString("authorUrl"), if (it.has("short")) it.optBoolean("short") else null, it.optBoolean("dismissed"), it.optBoolean("abandoned"), it.optLong("effectiveMs",it.optLong("watchedMs")),it.optString("ranges"),it.optLong("coverage"),it.optInt("replays")) },
+                it.optString("title"), it.optString("authorUrl"), if (it.has("short")) it.optBoolean("short") else null, it.optBoolean("dismissed"), it.optBoolean("abandoned"), it.optLong("effectiveMs",it.optLong("watchedMs")),it.optString("ranges"),it.optLong("coverage"),it.optInt("replays"),it.optInt("playCount")) },
             custom=records(o.optJSONArray("customFeeds")){UserFeed(it.optString("id"),it.optString("name"),it.optString("description"),it.optString("topic"),it.optString("language"),it.optInt("under"),it.optString("origin","unknown"),it.optBoolean("discoveryEnabled",false))},
             prefs = o.optJSONObject("recommendations")?.let { Preferences.read(it) } ?: Preferences(),
             feedPreview = runCatching { FeedPreviewMode.valueOf(o.optString("feedPreview", FeedPreviewMode.UNMETERED.name)) }.getOrDefault(FeedPreviewMode.UNMETERED),
         )
-    }.getOrElse { LibraryData() }
     fun write(data: LibraryData) {
         prefs.edit(commit = true) { putString("library", encode(data).toString()) }
+    }
+    // Background workers write terminal download state independently of the
+    // UI's whole-library snapshots, so an older snapshot cannot erase it.
+    internal fun recordDownloadState(id: Long, videoUrl: String, state: DownloadState, fileUri: String) {
+        require(state == DownloadState.COMPLETED || state == DownloadState.FAILED)
+        val value = JSONObject().put("videoUrl", canonicalVideoUrl(videoUrl)).put("state", state.name).put("fileUri", fileUri)
+        prefs.edit(commit = true) { putString("download_state:$id", value.toString()) }
+    }
+
+    internal fun clearDownloadState(id: Long) {
+        prefs.edit(commit = true) { remove("download_state:$id") }
+    }
+
+    private fun withDownloadState(entry: DownloadEntry): DownloadEntry {
+        if (entry.state == DownloadState.LEGACY || entry.state == DownloadState.TRANSFERRED) return entry
+        return runCatching {
+            val value = prefs.getString("download_state:${entry.id}", null) ?: return@runCatching entry
+            val record = JSONObject(value)
+            val videoUrl = record.optString("videoUrl")
+            if (videoUrl.isBlank() || canonicalVideoUrl(videoUrl) != canonicalVideoUrl(entry.video.url)) return@runCatching entry
+            val state = DownloadState.valueOf(record.getString("state"))
+            if (state != DownloadState.COMPLETED && state != DownloadState.FAILED) return@runCatching entry
+            val fileUri = record.optString("fileUri").ifBlank { entry.fileUri }
+            if (state == DownloadState.COMPLETED && fileUri.isBlank()) return@runCatching entry
+            entry.copy(state = state, fileUri = fileUri)
+        }.getOrDefault(entry)
     }
     fun homePreview(country: String): List<Video> = feedPreview(DestinationId.HOME, country)
     fun homePreview(country: String, items: List<Video>) = feedPreview(DestinationId.HOME, country, items)
@@ -76,18 +114,54 @@ class LibraryStore(context: Context) {
     fun position(url: String): Long = prefs.getLong("position:$url", 0)
     fun position(url: String, ms: Long) { prefs.edit { putLong("position:$url", ms.coerceAtLeast(0)) } }
     fun export(data: LibraryData): String = encode(data).toString(2)
-    private fun encode(d: LibraryData) = JSONObject().apply {
+    internal fun positions(): Map<String, Long> = buildMap {
+        for ((key, value) in prefs.all) {
+            if (key.startsWith("position:") && value is Long) put(key.removePrefix("position:"), value)
+        }
+    }
+
+    /** Serialize behind earlier writes and commit library, resume points and cache removal together. */
+    internal suspend fun replaceProfile(data: LibraryData, positions: Map<String, Long>) {
+        awaitWrites()
+        val previous = prefs.all
+        fun editProfile(json: String?, points: Map<String, Long>): Boolean {
+            val editor = prefs.edit().putString("library", json)
+            prefs.all.keys.filter { it.startsWith("position:") || it.startsWith("feed_preview_") || it == "home_preview" }
+                .forEach(editor::remove)
+            points.forEach { (url, ms) -> editor.putLong("position:$url", ms) }
+            return editor.commit()
+        }
+        val oldPositions = positions()
+        if (!editProfile(encode(data).toString(), positions)) {
+            // SharedPreferences updates its memory copy even if disk persistence fails.
+            editProfile(previous["library"] as? String, oldPositions)
+            throw java.io.IOException("Unable to store profile")
+        }
+    }
+
+    internal fun encode(d: LibraryData) = JSONObject().apply {
         put("schemaVersion", 6)
         put("recommendations", d.prefs.encode())
         put("customFeeds",JSONArray(d.custom.map { f -> JSONObject().put("id",f.id).put("name",f.name).put("description",f.description)
             .put("topic",f.topic).put("language",f.language).put("under",f.under).put("origin",f.origin).put("discoveryEnabled",f.discoveryEnabled) }))
         put("signals", JSONArray(d.signals.map { signal -> JSONObject().put("url", signal.url).put("watchedMs", signal.watchedMs)
             .put("updatedAt", signal.updatedAt).put("skipped", signal.skipped).put("dismissed", signal.dismissed).put("abandoned",signal.abandoned).put("effectiveMs",signal.effectiveMs).put("ranges",signal.ranges).put("coverage",signal.coverageMs).put("replays",signal.replays).put("title", signal.title).put("authorUrl", signal.authorUrl)
-            .apply { signal.short?.let { put("short", it) } } }))
+            .apply {
+                if (signal.playCount > 0) put("playCount", signal.playCount)
+                signal.short?.let { put("short", it) }
+            } }))
         put("history", array(d.history)); put("saved", array(d.saved)); put("liked", array(d.liked))
         put("subscriptions", JSONArray(d.subscriptions.map { JSONObject().put("url", it.url).put("name", it.name).put("avatar", it.avatar) }))
         put("playlists", JSONArray(d.playlists.map { JSONObject().put("id", it.id).put("name", it.name).put("videos", array(it.videos)) }))
-        put("downloads", JSONArray(d.downloads.map { JSONObject().put("id", it.id).put("video", json(it.video)) }))
+        put("downloads", JSONArray(d.downloads.map { entry ->
+            JSONObject().put("id", entry.id).put("video", json(entry.video)).apply {
+                if (entry.label.isNotEmpty()) put("label", entry.label)
+                if (entry.mime.isNotEmpty()) put("mime", entry.mime)
+                if (entry.fileUri.isNotEmpty()) put("fileUri", entry.fileUri)
+                if (entry.isAudioOnly) put("isAudioOnly", true)
+                if (entry.state != DownloadState.LEGACY) put("state", entry.state.name)
+            }
+        }))
         put("searches", JSONArray(d.searches)); put("theme", d.theme); put("country", d.country); put("autoplay", d.autoplay)
         put("feedPreview", d.feedPreview.name)
     }

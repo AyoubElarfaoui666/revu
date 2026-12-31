@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">Refresh</string>
+    <string name="feed_more">Load more</string>
+    <string name="feed_latest">Latest from your channels</string>
+    <string name="top_songs">Your Top Songs</string>
+    <string name="top_songs_subtitle">Ranked by listens · Playlist</string>
+    <string name="feed_no_live">No live streams found</string>
+    <string name="feed_no_episodes">No recent episodes found</string>
+    <string name="feed_no_matches">No new matches right now</string>
+    <string name="feed_subscribe_hint">Subscribe to a channel to see its latest videos here.</string>
+    <string name="feed_caught_up">You’re all caught up</string>
+    <string name="music_styles">Music styles</string>
+</resources>

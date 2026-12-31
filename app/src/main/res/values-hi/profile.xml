@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">प्रोफ़ाइल निर्यात करें</string>
+    <string name="profile_export_detail">लाइब्रेरी, खोज, वीडियो की प्रगति, सेटिंग और सीखी गई पसंद</string>
+    <string name="profile_restore">प्रोफ़ाइल बहाल करें</string>
+    <string name="profile_restore_detail">बदलने से पहले Rivu की JSON फ़ाइल देखें</string>
+    <string name="profile_subs">केवल सदस्यताएँ आयात करें</string>
+    <string name="profile_subs_detail">प्रोफ़ाइल बदले बिना NewPipe या Rivu से चैनल जोड़ें</string>
+    <string name="profile_warning">इस बिना एन्क्रिप्शन वाली JSON फ़ाइल में खोज, देखने का इतिहास, राय और AI की पसंद हैं। इसे निजी रखें। डाउनलोड किए गए वीडियो और AI मॉडल इसी डिवाइस पर रहेंगे।</string>
+    <string name="profile_replace">प्रोफ़ाइल बदलें?</string>
+    <string name="profile_counts">सदस्यताएँ %1$d · देखे गए %2$d\nपसंद %3$d · सहेजे गए %4$d · प्लेलिस्ट %5$d\nसंकेत %6$d · वीडियो की स्थिति %7$d</string>
+    <string name="profile_replace_detail">लाइब्रेरी, इतिहास, खोज, सेटिंग और सीखी गई पसंद बदल जाएँगी। पुरानी प्रोफ़ाइल रखने के लिए पहले निर्यात करें। स्थानीय डाउनलोड रहेंगे। ज़रूरत पर अन्य मीडिया और AI मॉडल फिर डाउनलोड करें।</string>
+    <string name="profile_legacy">पुरानी फ़ाइल है। वीडियो की स्थिति और स्मार्ट खोज की सेटिंग रीसेट होंगी।</string>
+    <string name="profile_background">फ़ाइल में चालू बैकग्राउंड खोज और सूचनाएँ बहाल करें</string>
+    <string name="profile_confirm">प्रोफ़ाइल बदलें</string>
+    <string name="profile_exported">प्रोफ़ाइल निर्यात हुई</string>
+    <string name="profile_restored">प्रोफ़ाइल बहाल हुई</string>
+    <string name="profile_export_error">निर्यात नहीं हुआ। जगह और 16 MB की सीमा जाँचें।</string>
+    <string name="profile_restore_error">सहेजा नहीं गया। खाली जगह जाँचें।</string>
+    <string name="profile_invalid">16 MB तक की मान्य Rivu JSON चुनें। कोई बदलाव नहीं हुआ।</string>
+    <string name="profile_partial">लाइब्रेरी बहाल हुई। बैकग्राउंड और AI सेटिंग जाँचें।</string>
+    <string name="resume_watching">देखना जारी रखें</string>
+    <string name="time_left">%1$s बाकी</string>
+    <string name="dismiss_resume">देखना जारी रखें छिपाएँ</string>
+    <string name="local_library">इस डिवाइस की लाइब्रेरी</string>
+    <string name="transferred_download">दूसरे डिवाइस से · डाउनलोड के लिए टैप करें</string>
+</resources>

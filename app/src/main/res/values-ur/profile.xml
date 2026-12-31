@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">پروفائل برآمد کریں</string>
+    <string name="profile_export_detail">لائبریری، تلاش، دیکھنے کی پیش رفت، ترتیبات اور سیکھی گئی پسند</string>
+    <string name="profile_restore">پروفائل بحال کریں</string>
+    <string name="profile_restore_detail">بدلنے سے پہلے Rivu کی JSON فائل دیکھیں</string>
+    <string name="profile_subs">صرف سبسکرپشنز درآمد کریں</string>
+    <string name="profile_subs_detail">پروفائل بدلے بغیر NewPipe یا Rivu سے چینل شامل کریں</string>
+    <string name="profile_warning">اس غیر مرموز JSON فائل میں تلاش، دیکھنے کی سرگزشت، رائے اور AI ترجیحات ہیں۔ اسے نجی رکھیں۔ ڈاؤن لوڈ اور AI ماڈل اسی آلے پر رہیں گے۔</string>
+    <string name="profile_replace">پروفائل بدلیں؟</string>
+    <string name="profile_counts">سبسکرپشنز %1$d · دیکھے گئے %2$d\nپسند %3$d · محفوظ %4$d · پلے لسٹ %5$d\nاشارے %6$d · مقام %7$d</string>
+    <string name="profile_replace_detail">لائبریری، سرگزشت، تلاش، ترتیبات اور سیکھی گئی پسند بدل جائیں گی۔ نقل رکھنے کے لیے پہلے برآمد کریں۔ مقامی ڈاؤن لوڈ رہیں گے۔ ضرورت پر دیگر میڈیا اور AI ماڈل دوبارہ ڈاؤن لوڈ کریں۔</string>
+    <string name="profile_legacy">پرانی فائل ہے۔ دیکھنے کا مقام اور اسمارٹ تلاش کی ترتیبات ری سیٹ ہوں گی۔</string>
+    <string name="profile_background">فائل میں فعال پس منظر کی تلاش اور اطلاعات بحال کریں</string>
+    <string name="profile_confirm">پروفائل بدلیں</string>
+    <string name="profile_exported">پروفائل برآمد ہو گئی</string>
+    <string name="profile_restored">پروفائل بحال ہو گئی</string>
+    <string name="profile_export_error">برآمد ناکام۔ جگہ اور 16 MB کی حد دیکھیں۔</string>
+    <string name="profile_restore_error">محفوظ نہیں ہوا۔ جگہ دیکھیں۔</string>
+    <string name="profile_invalid">16 MB تک کی درست Rivu JSON منتخب کریں۔ کچھ نہیں بدلا۔</string>
+    <string name="profile_partial">لائبریری بحال ہوئی۔ پس منظر اور AI کی ترتیبات دیکھیں۔</string>
+    <string name="resume_watching">دیکھنا جاری رکھیں</string>
+    <string name="time_left">%1$s باقی</string>
+    <string name="dismiss_resume">دیکھنا جاری رکھیں چھپائیں</string>
+    <string name="local_library">اس آلے کی لائبریری</string>
+    <string name="transferred_download">دوسرے آلے سے · ڈاؤن لوڈ کے لیے دبائیں</string>
+</resources>

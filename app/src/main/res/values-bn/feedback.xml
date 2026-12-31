@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">এই ভিডিও কেন?</string>
+    <string name="more_similar">এমন আরও দেখান</string>
+    <string name="block_creator">এই চ্যানেল সুপারিশ করবেন না</string>
+    <string name="remove_rec">সুপারিশ থেকে সরান</string>
+    <string name="negative_rec">আগ্রহী নই</string>
+    <string name="dislike_rec">অপছন্দ</string>
+    <string name="add_topic">বিষয় যোগ করুন</string>
+    <string name="undo_rec">পূর্বাবস্থায় ফেরান</string>
+    <string name="provider_order">মূল ক্রম</string>
+    <string name="local_order">ব্যক্তিগত ক্রম</string>
+    <string name="blocked_channels">ব্লক করা চ্যানেল</string>
+    <string name="learning_pause">পছন্দ শেখা থামান</string>
+    <string name="wifi_only">শুধু ওয়াই-ফাইতে ডাউনলোড</string>
+</resources>

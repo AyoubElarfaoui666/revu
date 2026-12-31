@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">ప్రొఫైల్ ఎగుమతి</string>
+    <string name="profile_export_detail">లైబ్రరీ, శోధనలు, చూసిన స్థానం, సెట్టింగ్‌లు మరియు నేర్చుకున్న అభిరుచులు</string>
+    <string name="profile_restore">ప్రొఫైల్ పునరుద్ధరణ</string>
+    <string name="profile_restore_detail">మార్చే ముందు Rivu JSON ఫైల్ చూడండి</string>
+    <string name="profile_subs">సబ్‌స్క్రిప్షన్‌లు మాత్రమే దిగుమతి చేయండి</string>
+    <string name="profile_subs_detail">ప్రొఫైల్ మార్చకుండా NewPipe లేదా Rivu ఛానళ్లను జోడించండి</string>
+    <string name="profile_warning">గుప్తీకరించని ఈ JSON ఫైల్‌లో శోధనలు, చూసిన చరిత్ర, అభిప్రాయాలు మరియు AI ప్రాధాన్యతలు ఉంటాయి. భద్రంగా ఉంచండి. డౌన్‌లోడ్‌లు, AI మోడళ్లు ఈ పరికరంలోనే ఉంటాయి.</string>
+    <string name="profile_replace">ప్రొఫైల్ మార్చాలా?</string>
+    <string name="profile_counts">సబ్‌స్క్రిప్షన్‌లు %1$d · చూసినవి %2$d\nనచ్చినవి %3$d · సేవ్ చేసినవి %4$d · ప్లేలిస్ట్‌లు %5$d\nసంకేతాలు %6$d · స్థానాలు %7$d</string>
+    <string name="profile_replace_detail">లైబ్రరీ, చరిత్ర, శోధనలు, సెట్టింగ్‌లు, నేర్చుకున్న అభిరుచులు మారతాయి. కాపీ కోసం ముందుగా ఎగుమతి చేయండి. స్థానిక డౌన్‌లోడ్‌లు ఉంటాయి. అవసరమైతే ఇతర మీడియా, AI మోడళ్లను మళ్లీ డౌన్‌లోడ్ చేయండి.</string>
+    <string name="profile_legacy">పాత ఫైల్. చూసిన స్థానాలు, స్మార్ట్ శోధన సెట్టింగ్‌లు రీసెట్ అవుతాయి.</string>
+    <string name="profile_background">ఫైల్‌లో ఆన్ చేసిన నేపథ్య శోధన, నోటిఫికేషన్‌లను పునరుద్ధరించండి</string>
+    <string name="profile_confirm">ప్రొఫైల్ మార్చండి</string>
+    <string name="profile_exported">ఎగుమతి పూర్తయింది</string>
+    <string name="profile_restored">ప్రొఫైల్ పునరుద్ధరించబడింది</string>
+    <string name="profile_export_error">ఎగుమతి విఫలమైంది. ఖాళీ మరియు 16 MB పరిమితి చూడండి.</string>
+    <string name="profile_restore_error">సేవ్ కాలేదు. ఖాళీ చూడండి.</string>
+    <string name="profile_invalid">16 MB లోపు సరైన Rivu JSON ఎంచుకోండి. ఏమీ మారలేదు.</string>
+    <string name="profile_partial">లైబ్రరీ పునరుద్ధరించబడింది. నేపథ్య, AI సెట్టింగ్‌లు చూడండి.</string>
+    <string name="resume_watching">చూడటం కొనసాగించండి</string>
+    <string name="time_left">%1$s మిగిలింది</string>
+    <string name="dismiss_resume">కొనసాగించే ఎంపికను దాచండి</string>
+    <string name="local_library">ఈ పరికరంలోని లైబ్రరీ</string>
+    <string name="transferred_download">మరో పరికరం నుండి · డౌన్‌లోడ్ కోసం నొక్కండి</string>
+</resources>

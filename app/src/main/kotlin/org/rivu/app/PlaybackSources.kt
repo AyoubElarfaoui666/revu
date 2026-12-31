@@ -23,7 +23,10 @@ private fun Stream.manifest(): PlaybackSource? {
     val url = manifestUrl?.takeIf { it.isNotBlank() } ?: content.takeIf { isUrl && it.isNotBlank() } ?: return null
     return PlaybackSource(MediaTrack(url, mime))
 }
-private fun height(label: String) = label.takeWhile(Char::isDigit).toIntOrNull() ?: 0
+internal fun resolutionHeight(label: String): Int = label.takeWhile(Char::isDigit).toIntOrNull() ?: 0
+internal fun resolutionFps(label: String): Int =
+    label.substringAfter('p', "").takeWhile(Char::isDigit).toIntOrNull() ?: 30
+private fun height(label: String) = resolutionHeight(label)
 
 /** Prefer broadly supported H.264/MP4 over VP9/AV1 at the same resolution to reduce decoder failures. */
 private fun codecCompatibilityRank(stream: VideoStream): Int {
@@ -65,7 +68,9 @@ internal class PlaybackSources(info: StreamInfo) {
         it.direct() && (!it.isVideoOnly() || audio != null)
     }
 
-    val qualities = video.map { it.getResolution() }.filter { it.isNotBlank() }.distinct().sortedByDescending(::height)
+    val qualities = video.map { it.getResolution() }.filter { it.isNotBlank() }.distinct().sortedWith(
+        compareByDescending<String>(::resolutionHeight).thenByDescending(::resolutionFps)
+    )
 
     private val audioOnly = info.streamType in setOf(
         StreamType.AUDIO_STREAM,
@@ -131,12 +136,14 @@ internal class PlaybackSources(info: StreamInfo) {
                     ?: sorted.firstOrNull { it.isVideoOnly() }
                 compatVideo?.let { add(pick(it, alternateAudio)) }
             }
-            if (audioTrackId == null) addAll(manifests)
-            sorted.forEach { add(pick(it)) }
+            // Reserve space for direct audio before adding further manifests: the
+            // bounded fallback list must not discard it when many manifests exist.
             if (audioOnly) {
                 (selectedAudio ?: audio)?.let { add(PlaybackSource(it)) }
                 alternateAudio?.let { add(PlaybackSource(it)) }
             }
+            if (audioTrackId == null) addAll(manifests)
+            sorted.forEach { add(pick(it)) }
         }.distinct().take(6)
     }
 }

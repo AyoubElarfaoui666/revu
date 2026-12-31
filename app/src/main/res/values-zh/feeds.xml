@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">刷新</string>
+    <string name="feed_more">加载更多</string>
+    <string name="feed_latest">订阅频道的最新视频</string>
+    <string name="top_songs">你最常听的歌曲</string>
+    <string name="top_songs_subtitle">按收听次数排序的歌单</string>
+    <string name="feed_no_live">未找到正在进行的直播</string>
+    <string name="feed_no_episodes">未找到近期节目</string>
+    <string name="feed_no_matches">暂时没有新结果</string>
+    <string name="feed_subscribe_hint">订阅频道后，即可在这里查看最新视频。</string>
+    <string name="feed_caught_up">已看完全部更新</string>
+    <string name="music_styles">音乐风格</string>
+</resources>

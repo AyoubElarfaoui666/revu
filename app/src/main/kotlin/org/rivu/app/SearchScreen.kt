@@ -58,7 +58,7 @@ import kotlinx.coroutines.delay
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); vm.search() }),
                     decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) {
-                        if (vm.query.isEmpty()) Text("Search Rivu", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (vm.query.isEmpty()) Text(androidx.compose.ui.res.stringResource(R.string.search) + " Rivu", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         inner()
                     } })
                 if (vm.query.isNotEmpty()) IconAction("Clear search", Icons.Outlined.Close, Modifier.size(40.dp)) { vm.query = "" }
@@ -80,10 +80,10 @@ import kotlinx.coroutines.delay
             }
         }
         // Keep matching history available while typing, before remote suggestions arrive.
-        val matchingHistory = vm.library.searches.takeUnless { vm.library.prefs.privateMode }.orEmpty().filter { it.contains(vm.query.trim(), ignoreCase = true) }
-        val remoteSuggestions = if (vm.query.isBlank()) emptyList() else vm.suggestions
-        val suggestions = (matchingHistory.map { it to true } + remoteSuggestions.map { it to false })
-            .distinctBy { it.first.lowercase() }
+        val searches = if (vm.library.prefs.privateMode) emptyList() else vm.library.searches
+        val suggestions = remember(vm.query, searches, vm.suggestions) {
+            searchSuggestions(vm.query, searches, vm.suggestions)
+        }
         LazyColumn(Modifier.fillMaxSize()) {
             items(suggestions, key = { it.first.lowercase() }, contentType = { "suggestion" }) { (term, recent) ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).combinedClickable(

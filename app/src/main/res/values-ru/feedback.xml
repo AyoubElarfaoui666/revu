@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">Почему это видео?</string>
+    <string name="more_similar">Больше похожих</string>
+    <string name="block_creator">Не рекомендовать этот канал</string>
+    <string name="remove_rec">Убрать из рекомендаций</string>
+    <string name="negative_rec">Не интересует</string>
+    <string name="dislike_rec">Не нравится</string>
+    <string name="add_topic">Добавить тему</string>
+    <string name="undo_rec">Отменить</string>
+    <string name="provider_order">Исходный порядок</string>
+    <string name="local_order">Личный порядок</string>
+    <string name="blocked_channels">Заблокированные каналы</string>
+    <string name="learning_pause">Приостановить обучение</string>
+    <string name="wifi_only">Загрузка только по Wi-Fi</string>
+</resources>

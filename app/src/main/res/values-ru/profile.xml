@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">Экспорт профиля</string>
+    <string name="profile_export_detail">Библиотека, поиск, позиции, настройки и изученные предпочтения</string>
+    <string name="profile_restore">Восстановить профиль</string>
+    <string name="profile_restore_detail">Проверьте JSON Rivu перед заменой профиля</string>
+    <string name="profile_subs">Импортировать только подписки</string>
+    <string name="profile_subs_detail">Добавить каналы из NewPipe или Rivu без замены профиля</string>
+    <string name="profile_warning">Незашифрованный JSON содержит запросы, историю просмотров, отзывы и настройки ИИ. Храните его в безопасном месте. Загрузки и модели ИИ останутся на устройстве.</string>
+    <string name="profile_replace">Заменить профиль?</string>
+    <string name="profile_counts">Подписки %1$d · Просмотры %2$d\nНравится %3$d · Сохранено %4$d · Плейлисты %5$d\nСигналы %6$d · Позиции %7$d</string>
+    <string name="profile_replace_detail">Библиотека, история, поиск, настройки и изученные предпочтения будут заменены. Сначала экспортируйте профиль, чтобы сохранить его. Местные загрузки останутся. При необходимости загрузите остальные файлы и модели ИИ заново.</string>
+    <string name="profile_legacy">Старый файл. Позиции и настройки умного поиска будут сброшены.</string>
+    <string name="profile_background">Восстановить фоновый поиск и уведомления, включённые в файле</string>
+    <string name="profile_confirm">Заменить профиль</string>
+    <string name="profile_exported">Профиль экспортирован</string>
+    <string name="profile_restored">Профиль восстановлен</string>
+    <string name="profile_export_error">Ошибка экспорта. Проверьте свободное место и лимит 16 МБ.</string>
+    <string name="profile_restore_error">Не удалось сохранить. Проверьте свободное место.</string>
+    <string name="profile_invalid">Выберите верный JSON Rivu до 16 МБ. Изменений нет.</string>
+    <string name="profile_partial">Библиотека восстановлена. Проверьте настройки фоновых задач и ИИ.</string>
+    <string name="resume_watching">Продолжить просмотр</string>
+    <string name="time_left">Осталось %1$s</string>
+    <string name="dismiss_resume">Скрыть продолжение просмотра</string>
+    <string name="local_library">Библиотека на этом устройстве</string>
+    <string name="transferred_download">С другого устройства · Нажмите для загрузки</string>
+</resources>

@@ -372,9 +372,9 @@ class TwoStageHybridPipelineTest {
 
     @Test
     fun realMode1AiEndToEndOnnxTwoStagePipelineOnJvm() = runBlocking {
-        if (!ONNX_SUPPORTED) return@runBlocking
-        val modelDir = File("/home/ayoubel/.gemini/antigravity/brain/d981769b-918e-439c-b298-19f45b0a76ad/scratch/models")
-        if (!ModeId.AI.manifest().all { it.valid(modelDir) }) return@runBlocking
+        val modelDir = hostOnnxModelDirectory()
+        org.junit.Assume.assumeTrue("AI model assets missing or invalid",
+            ModeId.AI.manifest().all { it.valid(modelDir) })
 
         val candidates = listOf(
             vid("gerA1ar", "تعلم اللغة الألمانية A1 للمبتدئين شرح بالعربية", "Deutsch Arabisch", 'A', 2, "ar"),

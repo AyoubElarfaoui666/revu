@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">Varsayılan · Hızlı ve hafif</string>
+    <string name="lite_info">Cihazda öğrenir, az pil kullanır ve ek indirme gerekmez.</string>
+    <string name="ai_label">Gelişmiş · Çok dilli öneriler</string>
+    <string name="ai_info">Cihazda farklı dillerdeki konuları eşleştirir. Hugging Face üzerinden isteğe bağlı indirme.</string>
+    <string name="clear_rec">Öneri önbelleğini temizle</string>
+    <string name="reset_rec">Öneri profilini sıfırla</string>
+    <string name="how_rec">İzleme süresi, aramalar, beğeniler, kayıtlar ve abonelikler cihazda sıralamayı etkiler. YouTube konu aramaları dahil içerik isteklerini alır. Gizli mod geçmişi ve öğrenmeyi durdurur, elle yapılan kayıt ve abonelikler kalır.</string>
+    <string name="get_model">Yapay zekâ modelini indir</string>
+    <string name="delete_model">Yapay zekâ modelini sil</string>
+    <string name="pause_model">Duraklat</string>
+    <string name="resume_model">Sürdür veya yeniden dene</string>
+    <string name="storage_rec">Depolanan</string>
+    <string name="smart">Akıllı keşif</string>
+    <string name="smart_privacy">Rivu kapalıyken uygun Wi-Fi ile seçilen konular ve kanallar YouTube üzerinden istenir. Profil ve puanlar cihazda kalır. Konuları inceleyebilir, keşfi duraklatabilir veya kapatabilirsiniz.</string>
+    <string name="smart_enable">Arka planda keşfe izin ver</string>
+    <string name="smart_wifi">Yalnızca doğrulanmış kotasız Wi-Fi</string>
+    <string name="smart_power">Yalnızca şarj olurken</string>
+    <string name="smart_topics">İlgi ve sık etkinliklere göre izin verilen konular</string>
+    <string name="smart_budget">Günlük istek ve veri sınırı</string>
+    <string name="smart_paused">Gizlilik ayarlarıyla duraklatıldı</string>
+    <string name="smart_times">Son %1$s · Sonraki uygun zaman %2$s</string>
+    <string name="smart_refresh">Şimdi yenile</string>
+    <string name="smart_new">Yeni önerileri göster</string>
+    <string name="smart_channel">Neden bu kanal?</string>
+    <string name="reset_info">Öğrenilen ilgi alanları ve geri bildirimler silinsin mi? Engeller, geçmiş ve kitaplık kalır.</string>
+    <string name="smart_public_feeds">YouTube’da dillerimde genel videolar, müzik, canlı yayınlar ve podcast’ler ara</string>
+</resources>

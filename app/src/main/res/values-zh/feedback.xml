@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">为什么推荐这个视频？</string>
+    <string name="more_similar">推荐更多类似视频</string>
+    <string name="block_creator">不推荐此频道</string>
+    <string name="remove_rec">从推荐中移除</string>
+    <string name="negative_rec">不感兴趣</string>
+    <string name="dislike_rec">不喜欢</string>
+    <string name="add_topic">添加主题</string>
+    <string name="undo_rec">撤销</string>
+    <string name="provider_order">原始排序</string>
+    <string name="local_order">个性化排序</string>
+    <string name="blocked_channels">已屏蔽的频道</string>
+    <string name="learning_pause">暂停推荐学习</string>
+    <string name="wifi_only">仅通过 Wi-Fi 下载</string>
+</resources>

@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">Predeterminado · Rápido y ligero</string>
+    <string name="lite_info">Aprende en el dispositivo con poco consumo y sin descargas.</string>
+    <string name="ai_label">Avanzado · Recomendaciones multilingües</string>
+    <string name="ai_info">Relaciona temas en varios idiomas en este dispositivo. Descarga opcional desde Hugging Face.</string>
+    <string name="clear_rec">Borrar caché de recomendaciones</string>
+    <string name="reset_rec">Restablecer perfil de recomendaciones</string>
+    <string name="how_rec">La reproducción, búsquedas, Me gusta, guardados y suscripciones ayudan a ordenar vídeos localmente. YouTube recibe solicitudes de contenido y temas. El modo privado detiene el historial y el aprendizaje, pero mantiene los guardados y suscripciones manuales.</string>
+    <string name="get_model">Descargar modelo de IA</string>
+    <string name="delete_model">Eliminar modelo de IA</string>
+    <string name="pause_model">Pausar</string>
+    <string name="resume_model">Reanudar o reintentar</string>
+    <string name="storage_rec">Almacenado</string>
+    <string name="smart">Descubrimiento inteligente</string>
+    <string name="smart_privacy">Con Rivu cerrado y una red wifi apta, se solicitan a YouTube los temas y canales elegidos. El perfil y la puntuación de IA son locales. Puedes revisar los temas, pausar o desactivar esta función.</string>
+    <string name="smart_enable">Permitir descubrimiento en segundo plano</string>
+    <string name="smart_wifi">Solo wifi validada sin límite de datos</string>
+    <string name="smart_power">Solo mientras se carga</string>
+    <string name="smart_topics">Temas permitidos según intereses y actividad habitual</string>
+    <string name="smart_budget">Límite diario de solicitudes y datos</string>
+    <string name="smart_paused">Pausado por privacidad</string>
+    <string name="smart_times">Última vez %1$s · Próxima oportunidad %2$s</string>
+    <string name="smart_refresh">Actualizar ahora</string>
+    <string name="smart_new">Ver nuevas recomendaciones</string>
+    <string name="smart_channel">¿Por qué este canal?</string>
+    <string name="reset_info">¿Borrar intereses aprendidos y comentarios? Se conservarán los bloqueos, el historial y la biblioteca.</string>
+    <string name="smart_public_feeds">Buscar en YouTube vídeos generales, música, directos y pódcasts en mis idiomas</string>
+</resources>

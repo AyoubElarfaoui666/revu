@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">Neden bu video?</string>
+    <string name="more_similar">Daha fazla benzer video</string>
+    <string name="block_creator">Bu kanalı önerme</string>
+    <string name="remove_rec">Önerilerden kaldır</string>
+    <string name="negative_rec">İlgilenmiyorum</string>
+    <string name="dislike_rec">Beğenmedim</string>
+    <string name="add_topic">Konu ekle</string>
+    <string name="undo_rec">Geri al</string>
+    <string name="provider_order">Orijinal sıra</string>
+    <string name="local_order">Kişisel sıra</string>
+    <string name="blocked_channels">Engellenen kanallar</string>
+    <string name="learning_pause">Öğrenmeyi duraklat</string>
+    <string name="wifi_only">Yalnızca Wi-Fi ile indir</string>
+</resources>

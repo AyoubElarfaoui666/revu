@@ -48,6 +48,14 @@ internal fun newChannelUploads(previousIds: Set<String>?, previousCheck: Long, v
         .take(3).toList()
 }
 
+internal fun newChannelLiveStreams(notifiedLiveIds: Set<String>, videos: List<Video>, now: Long): List<Video> =
+    videos.asSequence()
+        .filter { it.isActiveRealTimeLive(now) }
+        .filter { canonicalVideoUrl(it.url) !in notifiedLiveIds }
+        .distinctBy { canonicalVideoUrl(it.url) }
+        .take(2)
+        .toList()
+
 internal fun uploadNotificationUrl(video: Video): String {
     val canonical = canonicalVideoUrl(video.url)
     val prefix = "https://www.youtube.com/watch?v="
@@ -59,6 +67,7 @@ internal object UploadNotifications {
     private const val PERIODIC = "rivu.channel_uploads"
     private const val INITIAL = "rivu.channel_uploads_now"
     internal const val CHANNEL = "channel_uploads"
+    internal const val LIVE_CHANNEL = "channel_live"
     internal val lock = Mutex()
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     fun enabled(context: Context) = prefs(context).getBoolean("enabled", true)
@@ -71,7 +80,7 @@ internal object UploadNotifications {
     fun setEnabled(context: Context, enabled: Boolean, data: LibraryData) {
         prefs(context).edit {
             putBoolean("enabled", enabled)
-            if (!enabled) prefs(context).all.keys.filter { it.startsWith("seen:") || it.startsWith("checked:") }.forEach(::remove)
+            if (!enabled) prefs(context).all.keys.filter { it.startsWith("seen:") || it.startsWith("checked:") || it == "live_notified" }.forEach(::remove)
         }
         schedule(context, data, checkSoon = enabled)
     }
@@ -85,7 +94,7 @@ internal object UploadNotifications {
                     (key.startsWith("checked:") && key.removePrefix("checked:").substringBefore('|') !in subscribed)
             }.forEach(::remove)
         }
-        if (!enabled(context) || !permissionGranted(context) || data.subscriptions.isEmpty()) {
+        if (!enabled(context) || !permissionGranted(context) || data.subscriptions.isEmpty() || data.prefs.privateMode) {
             work.cancelUniqueWork(PERIODIC)
             work.cancelUniqueWork(INITIAL)
             return
@@ -99,6 +108,25 @@ internal object UploadNotifications {
     }
 
     internal fun storage(context: Context) = prefs(context)
+
+    /** Alert once for a subscribed channel going live right now (shared between background worker & foreground live tracker). */
+    @Synchronized fun notifyIfNewLive(context: Context, subscription: Subscription, liveVideo: Video, data: LibraryData, now: Long = System.currentTimeMillis()): Boolean {
+        if (!enabled(context) || !permissionGranted(context) || data.prefs.privateMode) return false
+        if (!liveVideo.isFreshBroadcast(now) || RecommendationEngine.suppressedVideo(liveVideo, data.prefs)) return false
+        val expected = channelId(subscription.url)
+        if (expected != null && channelId(liveVideo.authorUrl)?.let { it != expected } == true) return false
+        val subKey = expected ?: canonicalChannelUrl(subscription.url)
+        val stillSubscribed = data.subscriptions.any { (channelId(it.url) ?: canonicalChannelUrl(it.url)) == subKey }
+        if (!stillSubscribed) return false
+        val id = canonicalVideoUrl(liveVideo.url)
+        val p = prefs(context)
+        val already = p.getStringSet("live_notified", emptySet()).orEmpty()
+        if (id in already) return false
+        val updated = (already.toList() + id).takeLast(200).toSet()
+        p.edit(commit = true) { putStringSet("live_notified", updated) }
+        showLiveNotification(context, subscription, liveVideo)
+        return true
+    }
 }
 
 class ChannelUploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -129,6 +157,22 @@ class ChannelUploadWorker(context: Context, params: WorkerParameters) : Coroutin
                         val shorts = try { repo.first(Route(RouteKind.CHANNEL, key, filter = "shorts")).state.items }
                         catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                         if (shorts != null) pages.add("shorts" to shorts)
+                    }
+                    if ("livestreams" in channel.state.channelTabs) {
+                        val liveItems = try { repo.first(Route(RouteKind.CHANNEL, key, filter = "livestreams")).state.items }
+                        catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                        if (liveItems != null) {
+                            store.awaitWrites()
+                            val latestData = store.read()
+                            val notifiedLive = prefs.getStringSet("live_notified", emptySet()).orEmpty()
+                            val freshLives = newChannelLiveStreams(notifiedLive, liveItems, System.currentTimeMillis())
+                            for (liveVideo in freshLives) {
+                                val canonLive = canonicalVideoUrl(liveVideo.url)
+                                if (postedIds.add(canonLive)) {
+                                    UploadNotifications.notifyIfNewLive(context, subscription, liveVideo, latestData)
+                                }
+                            }
+                        }
                     }
                     for ((format, items) in pages) {
                         val videos = items.filter { it.kind == ItemKind.VIDEO }.take(40)
@@ -184,11 +228,9 @@ private fun notificationThumbnail(url: String): Bitmap? = runCatching {
 internal fun showUpload(context: Context, subscription: Subscription, video: Video) {
     if (!UploadNotifications.permissionGranted(context)) return
     val manager = NotificationManagerCompat.from(context)
-    if (Build.VERSION.SDK_INT >= 26) {
-        manager.createNotificationChannel(NotificationChannel(UploadNotifications.CHANNEL, "Channel uploads", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "New videos from channels you subscribe to"
-        })
-    }
+    manager.createNotificationChannel(NotificationChannel(UploadNotifications.CHANNEL, "Channel uploads", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        description = "New videos from channels you subscribe to"
+    })
     val id = canonicalVideoUrl(video.url).hashCode() and Int.MAX_VALUE
     val intent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
         .setData(Uri.parse(uploadNotificationUrl(video))).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -203,6 +245,34 @@ internal fun showUpload(context: Context, subscription: Subscription, video: Vid
         .setAutoCancel(true)
         .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
         .addAction(0, "Play", open)
+    if (image != null) builder.setLargeIcon(image).setStyle(NotificationCompat.BigPictureStyle().bigPicture(image).bigLargeIcon(null as Bitmap?))
+    else builder.setStyle(NotificationCompat.BigTextStyle().bigText(video.title))
+    runCatching { manager.notify(id, builder.build()) }
+}
+
+@SuppressLint("MissingPermission")
+internal fun showLiveNotification(context: Context, subscription: Subscription, video: Video) {
+    if (!UploadNotifications.permissionGranted(context)) return
+    val manager = NotificationManagerCompat.from(context)
+    manager.createNotificationChannel(NotificationChannel(UploadNotifications.LIVE_CHANNEL, "Live channels", NotificationManager.IMPORTANCE_HIGH).apply {
+        description = "Real-time alerts when channels you subscribe to go live"
+    })
+    val id = (canonicalVideoUrl(video.url).hashCode() and Int.MAX_VALUE) xor 0x4C4956
+    val intent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
+        .setData(Uri.parse(canonicalVideoUrl(video.url))).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    val open = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val image = notificationThumbnail(video.thumbnail)
+    val channelName = subscription.name.ifBlank { video.author }
+    val builder = NotificationCompat.Builder(context, UploadNotifications.LIVE_CHANNEL)
+        .setSmallIcon(R.drawable.ic_rivu_notification)
+        .setColor(android.graphics.Color.rgb(255, 0, 51))
+        .setContentTitle("LIVE · $channelName")
+        .setContentText(video.title)
+        .setContentIntent(open)
+        .setAutoCancel(true)
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+        .addAction(0, "Watch live", open)
     if (image != null) builder.setLargeIcon(image).setStyle(NotificationCompat.BigPictureStyle().bigPicture(image).bigLargeIcon(null as Bitmap?))
     else builder.setStyle(NotificationCompat.BigTextStyle().bigText(video.title))
     runCatching { manager.notify(id, builder.build()) }

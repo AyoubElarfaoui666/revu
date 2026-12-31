@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">应用语言</string>
+    <string name="subscribe_action">订阅</string>
+    <string name="subscribed_action">已订阅</string>
+    <string name="share_action">分享</string>
+    <string name="download_action">下载</string>
+    <string name="save_action">保存</string>
+    <string name="saved_action">已保存</string>
+    <string name="playlist_action">播放列表</string>
+    <string name="comments_action">评论</string>
+    <string name="up_next">接下来播放</string>
+    <string name="new_playlist">新建播放列表</string>
+    <string name="close_action">关闭</string>
+    <string name="like_action">赞</string>
+    <string name="liked_local">已在本机点赞</string>
+    <string name="view_all">查看全部</string>
+    <string name="external_action">在其他应用中打开</string>
+    <string name="save_playlist">保存到播放列表</string>
+</resources>

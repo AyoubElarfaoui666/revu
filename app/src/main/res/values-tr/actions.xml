@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">Uygulama dili</string>
+    <string name="subscribe_action">Abone ol</string>
+    <string name="subscribed_action">Abone olundu</string>
+    <string name="share_action">Paylaş</string>
+    <string name="download_action">İndir</string>
+    <string name="save_action">Kaydet</string>
+    <string name="saved_action">Kaydedildi</string>
+    <string name="playlist_action">Oynatma listesi</string>
+    <string name="comments_action">Yorumlar</string>
+    <string name="up_next">Sıradaki</string>
+    <string name="new_playlist">Yeni oynatma listesi</string>
+    <string name="close_action">Kapat</string>
+    <string name="like_action">Beğen</string>
+    <string name="liked_local">Cihazda beğenildi</string>
+    <string name="view_all">Tümünü gör</string>
+    <string name="external_action">Başka uygulamada aç</string>
+    <string name="save_playlist">Oynatma listesine kaydet</string>
+</resources>

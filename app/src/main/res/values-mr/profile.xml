@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">प्रोफाइल निर्यात करा</string>
+    <string name="profile_export_detail">लायब्ररी, शोध, पाहण्याची प्रगती, सेटिंग्ज आणि शिकलेल्या आवडी</string>
+    <string name="profile_restore">प्रोफाइल पुनर्संचयित करा</string>
+    <string name="profile_restore_detail">बदलण्यापूर्वी Rivu JSON तपासा</string>
+    <string name="profile_subs">फक्त सदस्यता आयात करा</string>
+    <string name="profile_subs_detail">प्रोफाइल न बदलता NewPipe किंवा Rivu मधून चॅनेल जोडा</string>
+    <string name="profile_warning">या एन्क्रिप्ट न केलेल्या JSON मध्ये शोध, इतिहास, अभिप्राय आणि AI पसंती आहेत. फाइल खाजगी ठेवा. डाउनलोड आणि AI मॉडेल याच डिव्हाइसवर राहतील.</string>
+    <string name="profile_replace">प्रोफाइल बदलायचे?</string>
+    <string name="profile_counts">सदस्यता %1$d · पाहिलेले %2$d\nआवडलेले %3$d · जतन केलेले %4$d · प्लेलिस्ट %5$d\nसंकेत %6$d · स्थान %7$d</string>
+    <string name="profile_replace_detail">लायब्ररी, इतिहास, शोध, सेटिंग्ज आणि शिकलेल्या आवडी बदलतील. प्रत हवी असल्यास आधी निर्यात करा. स्थानिक डाउनलोड राहतील. गरज असल्यास इतर मीडिया आणि AI मॉडेल पुन्हा डाउनलोड करा.</string>
+    <string name="profile_legacy">जुनी फाइल. पाहण्याचे स्थान आणि स्मार्ट शोध सेटिंग्ज रीसेट होतील.</string>
+    <string name="profile_background">फाइलमध्ये सुरू असलेला पार्श्वभूमी शोध आणि सूचना पुन्हा सुरू करा</string>
+    <string name="profile_confirm">प्रोफाइल बदला</string>
+    <string name="profile_exported">प्रोफाइल निर्यात केले</string>
+    <string name="profile_restored">प्रोफाइल पुनर्संचयित केले</string>
+    <string name="profile_export_error">निर्यात अयशस्वी. जागा आणि 16 MB मर्यादा तपासा.</string>
+    <string name="profile_restore_error">जतन झाले नाही. उपलब्ध जागा तपासा.</string>
+    <string name="profile_invalid">16 MB पर्यंतचे वैध Rivu JSON निवडा. बदल झाला नाही.</string>
+    <string name="profile_partial">लायब्ररी परत आली. पार्श्वभूमी आणि AI सेटिंग्ज तपासा.</string>
+    <string name="resume_watching">पुढे पहा</string>
+    <string name="time_left">%1$s उरले</string>
+    <string name="dismiss_resume">पुढे पहा लपवा</string>
+    <string name="local_library">या डिव्हाइसवरील लायब्ररी</string>
+    <string name="transferred_download">दुसऱ्या डिव्हाइसवरून · डाउनलोडसाठी टॅप करा</string>
+</resources>

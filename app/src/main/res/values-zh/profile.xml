@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">导出个人资料</string>
+    <string name="profile_export_detail">媒体库、搜索、播放进度、设置和学习到的偏好</string>
+    <string name="profile_restore">恢复个人资料</string>
+    <string name="profile_restore_detail">替换前先检查 Rivu JSON 文件</string>
+    <string name="profile_subs">仅导入订阅</string>
+    <string name="profile_subs_detail">从 NewPipe 或 Rivu 添加频道，保留个人资料</string>
+    <string name="profile_warning">此 JSON 文件未加密，包含搜索记录、观看记录、反馈和 AI 偏好。请妥善保管。已下载的媒体和 AI 模型仍在本设备上。</string>
+    <string name="profile_replace">替换个人资料？</string>
+    <string name="profile_counts">订阅 %1$d · 已观看 %2$d\n点赞 %3$d · 已保存 %4$d · 播放列表 %5$d\n观看信号 %6$d · 续播位置 %7$d</string>
+    <string name="profile_replace_detail">将替换媒体库、历史记录、搜索、设置和学习到的偏好。如需保留，请先导出。现有下载会保留。其他媒体和 AI 模型可按需重新下载。</string>
+    <string name="profile_legacy">旧版文件。将重置续播位置和智能发现设置。</string>
+    <string name="profile_background">恢复文件中已开启的后台发现和提醒</string>
+    <string name="profile_confirm">替换个人资料</string>
+    <string name="profile_exported">个人资料已导出</string>
+    <string name="profile_restored">个人资料已恢复</string>
+    <string name="profile_export_error">导出失败。请检查存储空间及 16 MB 的大小限制。</string>
+    <string name="profile_restore_error">无法保存。请检查存储空间。</string>
+    <string name="profile_invalid">请选择不超过 16 MB 的有效 Rivu JSON 文件。未做任何更改。</string>
+    <string name="profile_partial">媒体库已恢复。请检查后台和 AI 设置。</string>
+    <string name="resume_watching">继续观看</string>
+    <string name="time_left">剩余 %1$s</string>
+    <string name="dismiss_resume">隐藏继续观看</string>
+    <string name="local_library">此设备上的媒体库</string>
+    <string name="transferred_download">来自其他设备 · 点按下载</string>
+</resources>

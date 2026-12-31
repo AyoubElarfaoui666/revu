@@ -44,4 +44,5 @@
     <string name="local_order">Personalized order</string>
     <string name="undo_rec">Undo</string>
     <string name="reset_info">Delete learned interests and feedback? Blocks, history and library will stay.</string>
+    <string name="smart_public_feeds">Search YouTube for general videos, music, live streams and podcasts in my languages</string>
 </resources>

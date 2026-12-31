@@ -1,0 +1,13 @@
+<resources>
+    <string name="feed_refresh">రిఫ్రెష్ చేయండి</string>
+    <string name="feed_more">మరిన్ని చూపండి</string>
+    <string name="feed_latest">మీ ఛానెళ్లలో కొత్త వీడియోలు</string>
+    <string name="top_songs">మీరు ఎక్కువగా విన్న పాటలు</string>
+    <string name="top_songs_subtitle">విన్న సంఖ్య ఆధారంగా ప్లేలిస్ట్</string>
+    <string name="feed_no_live">ప్రత్యక్ష ప్రసారాలు లేవు</string>
+    <string name="feed_no_episodes">కొత్త ఎపిసోడ్‌లు లేవు</string>
+    <string name="feed_no_matches">ప్రస్తుతం కొత్త ఫలితాలు లేవు</string>
+    <string name="feed_subscribe_hint">కొత్త వీడియోలను ఇక్కడ చూడటానికి ఛానెల్‌కు సబ్‌స్క్రైబ్ చేయండి.</string>
+    <string name="feed_caught_up">మీరు కొత్త వీడియోలన్నీ చూశారు</string>
+    <string name="music_styles">సంగీత శైలులు</string>
+</resources>

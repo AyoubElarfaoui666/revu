@@ -38,4 +38,37 @@ class ChannelUploadNotificationTest {
             assertNotNull(alert.contentIntent)
         } finally { manager.cancel(id) }
     }
+
+    @Test fun liveAlertUsesRivuIconLivePrefixAndOpensTheStream() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        if (Build.VERSION.SDK_INT >= 33) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        assumeTrue(UploadNotifications.permissionGranted(context))
+        val liveVideo = Video(
+            url = "https://www.youtube.com/watch?v=liveNotif01",
+            title = "Live Q&A Session",
+            author = "Example creator",
+            duration = -1,
+            liveNow = true,
+            observed = System.currentTimeMillis(),
+        )
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val id = (canonicalVideoUrl(liveVideo.url).hashCode() and Int.MAX_VALUE) xor 0x4C4956
+        try {
+            showLiveNotification(context, Subscription("https://www.youtube.com/channel/UC${"L".repeat(22)}", "Example creator", ""), liveVideo)
+            var alert: Notification? = null
+            val deadline = android.os.SystemClock.elapsedRealtime() + 3_000L
+            while (alert == null && android.os.SystemClock.elapsedRealtime() < deadline) {
+                alert = manager.activeNotifications.firstOrNull { it.id == id }?.notification
+                if (alert == null) Thread.sleep(50)
+            }
+            assertNotNull("A live notification should be posted", alert)
+            assertEquals(R.drawable.ic_rivu_notification, alert!!.smallIcon.resId)
+            assertEquals("LIVE · Example creator", alert.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            assertEquals("Live Q&A Session", alert.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+            assertNotNull(alert.contentIntent)
+        } finally { manager.cancel(id) }
+    }
 }

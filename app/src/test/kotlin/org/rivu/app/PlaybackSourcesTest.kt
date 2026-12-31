@@ -47,6 +47,21 @@ class PlaybackSourcesTest {
         info.streamType = StreamType.AUDIO_STREAM
         assertEquals(1, PlaybackSources(info).candidates("Auto").size)
     }
+    @Test fun audioOnlyKeepsDirectFallbackWhenManyManifestsExist() {
+        val manifests = (1..8).map { index ->
+            AudioStream.Builder().setId("hls$index").setMediaFormat(MediaFormat.M4A).setAverageBitrate(128)
+                .setDeliveryMethod(DeliveryMethod.HLS).setContent("https://example.org/$index.m3u8", true).build()
+        }
+        val info = details().apply {
+            streamType = StreamType.AUDIO_LIVE_STREAM
+            audioStreams = manifests + audio()
+        }
+        val candidates = PlaybackSources(info).candidates("Auto")
+        assertTrue("The first candidate should use a manifest", candidates.first().primary.url.endsWith(".m3u8"))
+        assertTrue("Direct audio must remain available within the bounded fallback list",
+            candidates.any { it.primary.url == "https://example.org/audio" })
+        assertTrue(candidates.size <= 6)
+    }
     @Test fun adaptiveLiveManifestFromStreamIsUsable() {
         val info = details().apply {
             streamType = StreamType.LIVE_STREAM

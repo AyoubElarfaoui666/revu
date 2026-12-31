@@ -1,0 +1,28 @@
+<resources>
+    <string name="lite_label">இயல்பு · வேகமானது, எளியது</string>
+    <string name="lite_info">சாதனத்தில் கற்கும். குறைந்த மின்செலவு, கூடுதல் பதிவிறக்கம் இல்லை.</string>
+    <string name="ai_label">மேம்பட்டது · பன்மொழிப் பரிந்துரைகள்</string>
+    <string name="ai_info">சாதனத்தில் மொழிகள் கடந்த தலைப்புகளை இணைக்கும். விரும்பினால் Hugging Face இலிருந்து பதிவிறக்கலாம்.</string>
+    <string name="clear_rec">பரிந்துரைத் தற்காலிகச் சேமிப்பை நீக்கு</string>
+    <string name="reset_rec">பரிந்துரைச் சுயவிவரத்தை மீட்டமை</string>
+    <string name="how_rec">பார்த்த நேரம், தேடல், விருப்பம், சேமிப்பு, சந்தா ஆகியவை சாதனத்தில் வரிசையைத் தீர்மானிக்கும். தலைப்புத் தேடல் உள்ளிட்ட கோரிக்கைகள் YouTube க்குச் செல்லும். தனிப்பட்ட முறையில் வரலாறும் கற்றலும் நிற்கும். கைமுறைச் சேமிப்பும் சந்தாவும் இருக்கும்.</string>
+    <string name="get_model">AI மாதிரியைப் பதிவிறக்கு</string>
+    <string name="delete_model">AI மாதிரியை நீக்கு</string>
+    <string name="pause_model">இடைநிறுத்து</string>
+    <string name="resume_model">தொடர் அல்லது மீண்டும் முயல்</string>
+    <string name="storage_rec">சேமித்தது</string>
+    <string name="smart">ஸ்மார்ட் தேடல்</string>
+    <string name="smart_privacy">Rivu மூடியபோதும் தகுந்த Wi-Fi வழியாகத் தேர்ந்த தலைப்புகளும் சேனல்களும் YouTube இல் கோரப்படும். சுயவிவரமும் AI மதிப்பும் சாதனத்தில் இருக்கும். தலைப்புகளைப் பார்க்கலாம், இடைநிறுத்தலாம் அல்லது அணைக்கலாம்.</string>
+    <string name="smart_enable">பின்னணித் தேடலை அனுமதி</string>
+    <string name="smart_wifi">சரிபார்த்த வரம்பற்ற Wi-Fi மட்டும்</string>
+    <string name="smart_power">மின்னேற்றத்தின்போது மட்டும்</string>
+    <string name="smart_topics">ஆர்வம் மற்றும் வழக்கமான செயல்களிலிருந்து அனுமதித்த தலைப்புகள்</string>
+    <string name="smart_budget">தினசரி கோரிக்கை மற்றும் தரவு வரம்பு</string>
+    <string name="smart_paused">தனியுரிமையால் இடைநிறுத்தப்பட்டது</string>
+    <string name="smart_times">கடைசியாக %1$s · அடுத்த வாய்ப்பு %2$s</string>
+    <string name="smart_refresh">இப்போது புதுப்பி</string>
+    <string name="smart_new">புதிய பரிந்துரைகளைக் காட்டு</string>
+    <string name="smart_channel">ஏன் இந்தச் சேனல்?</string>
+    <string name="reset_info">கற்ற ஆர்வங்களையும் கருத்துகளையும் நீக்கவா? தடைகள், வரலாறு மற்றும் நூலகம் இருக்கும்.</string>
+    <string name="smart_public_feeds">எனது மொழிகளில் பொதுவான வீடியோக்கள், இசை, நேரலைகள் மற்றும் பாட்காஸ்ட்களை YouTube இல் தேடு</string>
+</resources>

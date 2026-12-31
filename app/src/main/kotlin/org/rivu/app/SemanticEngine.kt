@@ -353,8 +353,9 @@ internal class SemanticEngine(
                 primary + data.prefs.topics.take(2) + RecommendationEngine.seeds(data, false).take(2).map { it.title }
             }
             route.destination == DestinationId.PODCASTS -> {
-                val topicPodcasts = data.prefs.topics.take(3).map { "${DiscoveryTopics.expand(it)} podcast" }
-                topicPodcasts + RecommendationEngine.seeds(data, false).take(3).map { it.title } + listOf("podcast full episode")
+                val subjects = RecommendationEngine.podcastSubjects(data).take(4).map { "${DiscoveryTopics.expand(it)} podcast" }
+                val likedTitles = data.liked.take(4).map { it.title }
+                subjects + likedTitles + data.prefs.topics.take(2).map { "${DiscoveryTopics.expand(it)} podcast" } + listOf("podcast full episode")
             }
             route.destination == DestinationId.LIVE -> {
                 data.prefs.topics.take(3) +
@@ -371,6 +372,13 @@ internal class SemanticEngine(
         return raw.map { sanitizeModelText(it, 120) }.filter { it.isNotEmpty() }.distinct().take(8)
     }
 
+    /** One immutable model installation check per discovery run. The engine still
+     * checks cancellation, privacy, ABI and device limits before every inference. */
+    inner class BackgroundBatch(private val mode: ModeId) {
+        private val verified by lazy { isModelReady(mode, true) }
+        fun readyFor(target: ModeId) = mode == target && verified
+    }
+
     suspend fun prepare(
         data: LibraryData,
         route: Route,
@@ -380,9 +388,10 @@ internal class SemanticEngine(
         charging: Boolean = true,
         maxRerankOverride: Int? = null,
         skipRerankForAblation: Boolean = false,
+        batch: BackgroundBatch? = null,
     ): Semantics? = withContext(dispatcher) {
         val mode = data.prefs.mode
-        val modelReady = isModelReady(mode, background)
+        val modelReady = if (background && batch != null) batch.readyFor(mode) else isModelReady(mode, background)
         fun available() = active && data.prefs.ai && !data.prefs.privateMode && data.prefs.enabled &&
             isAbiReady(mode) && modelReady && !isPlaybackStarting()
         if (!available() || videos.isEmpty()) {

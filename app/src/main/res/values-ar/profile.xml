@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">تصدير الملف الشخصي</string>
+    <string name="profile_export_detail">المكتبة وعمليات البحث ومواضع المشاهدة والإعدادات وما تعلّمه Rivu</string>
+    <string name="profile_restore">استعادة ملف شخصي</string>
+    <string name="profile_restore_detail">راجع ملف JSON من Rivu قبل استبدال ملفك الشخصي</string>
+    <string name="profile_subs">استيراد الاشتراكات فقط</string>
+    <string name="profile_subs_detail">أضف قنوات من NewPipe أو Rivu مع الاحتفاظ بملفك الشخصي</string>
+    <string name="profile_warning">ملف JSON غير مشفّر ويتضمن معلومات خاصة مثل عمليات البحث وسجلّ المشاهدة وآرائك وتفضيلات الذكاء الاصطناعي. احفظه في مكان آمن. تبقى الوسائط المحمّلة ونماذج الذكاء الاصطناعي على هذا الجهاز.</string>
+    <string name="profile_replace">استبدال هذا الملف الشخصي؟</string>
+    <string name="profile_counts">%1$d اشتراكات · %2$d مشاهدات\n%3$d إعجابات · %4$d محفوظات · %5$d قوائم تشغيل\n%6$d إشارات مشاهدة · %7$d مواضع استئناف</string>
+    <string name="profile_replace_detail">سيتم استبدال المكتبة وسجلّ المشاهدة وعمليات البحث والإعدادات والتوصيات المتعلّمة. صدّر ملفك الحالي أولاً إذا أردت الاحتفاظ به. ستبقى التنزيلات المحلية. يمكنك إعادة تنزيل الوسائط والنماذج عند الحاجة.</string>
+    <string name="profile_legacy">ملف قديم. ستتم إعادة ضبط مواضع الاستئناف وإعدادات الاكتشاف الذكي.</string>
+    <string name="profile_background">استعادة الاكتشاف في الخلفية والتنبيهات المفعّلة في الملف</string>
+    <string name="profile_confirm">استبدال الملف</string>
+    <string name="profile_exported">تم تصدير الملف الشخصي</string>
+    <string name="profile_restored">تمت استعادة الملف الشخصي</string>
+    <string name="profile_export_error">تعذّر التصدير. تحقّق من المساحة وحدّ الحجم البالغ 16 ميغابايت.</string>
+    <string name="profile_restore_error">تعذّر حفظ الملف. تحقّق من المساحة وحاول مجددًا.</string>
+    <string name="profile_invalid">اختر ملف JSON صالحًا من Rivu بحجم لا يتجاوز 16 ميغابايت. لم يتغيّر شيء.</string>
+    <string name="profile_partial">تمت استعادة المكتبة. راجع إعدادات الخلفية والذكاء الاصطناعي.</string>
+    <string name="resume_watching">متابعة المشاهدة</string>
+    <string name="time_left">متبقي %1$s</string>
+    <string name="dismiss_resume">إخفاء متابعة المشاهدة</string>
+    <string name="local_library">مكتبتك على هذا الجهاز</string>
+    <string name="transferred_download">من جهاز آخر · اضغط للتنزيل</string>
+</resources>

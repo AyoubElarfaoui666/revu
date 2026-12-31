@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_language">ایپ کی زبان</string>
+    <string name="subscribe_action">سبسکرائب کریں</string>
+    <string name="subscribed_action">سبسکرائب ہو گیا</string>
+    <string name="share_action">شیئر کریں</string>
+    <string name="download_action">ڈاؤن لوڈ</string>
+    <string name="save_action">محفوظ کریں</string>
+    <string name="saved_action">محفوظ ہے</string>
+    <string name="playlist_action">پلے لسٹ</string>
+    <string name="comments_action">تبصرے</string>
+    <string name="up_next">اگلی ویڈیو</string>
+    <string name="new_playlist">نئی پلے لسٹ</string>
+    <string name="close_action">بند کریں</string>
+    <string name="like_action">پسند کریں</string>
+    <string name="liked_local">آلے پر پسند کیا</string>
+    <string name="view_all">سب دیکھیں</string>
+    <string name="external_action">دوسری ایپ میں کھولیں</string>
+    <string name="save_playlist">پلے لسٹ میں محفوظ کریں</string>
+</resources>

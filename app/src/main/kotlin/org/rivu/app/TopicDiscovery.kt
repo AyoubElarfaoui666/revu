@@ -23,48 +23,39 @@ internal fun topicDiscoveryQueries(
 private fun podcastDiscoveryQueries(library: LibraryData, slot: Long): List<String> {
     val profile = library.profile()
     val prefs = profile.prefs
-    val excluded = prefs.excludedLanguages
-    val preferred = prefs.languages.filterNot { it in excluded }
+    val preferred = profile.discoveryCodes()
     val out = mutableListOf<String>()
 
-    // 1. Personal topic-anchored podcast searches (up to 2) when personalization is active.
+    // 1. Personal subject-anchored podcast searches mined from ALL liked videos, history, subscriptions & topics.
     if (prefs.enabled && !prefs.privateMode) {
-        val rawTopics = (prefs.topics + RecommendationEngine.dynamicTopics(profile))
-            .map(String::trim)
+        val rawSubjects = (
+            RecommendationEngine.podcastSubjects(profile) +
+                prefs.topics +
+                RecommendationEngine.dynamicTopics(profile)
+            )
+            .mapNotNull(DiscoveryTopics::sanitizeOutboundPhrase)
             .filter { it.length >= 2 && normalizeName(it) !in setOf("podcast", "podcasts", "بودكاست", "best", "popular") }
             .distinctBy { it.lowercase(Locale.ROOT) }
-        if (rawTopics.isNotEmpty()) {
-            rawTopics.rotateBy(slot).take(2).forEachIndexed { idx, topic ->
+        if (rawSubjects.isNotEmpty()) {
+            val subjectCount = minOf(3, rawSubjects.size)
+            (rawSubjects.take(1) + rawSubjects.drop(1).rotateBy(slot)).take(subjectCount).forEachIndexed { idx, topic ->
                 val expanded = DiscoveryTopics.expand(topic)
                 val lang = preferred.getOrNull(((slot + idx) % preferred.size.coerceAtLeast(1)).toInt().coerceAtLeast(0))
                 out += when {
                     hasNonAsciiLetters(expanded) && expanded.any { it in '\u0600'..'\u06FF' } -> "بودكاست $expanded"
-                    (lang == "ar" || lang == "ary") && !hasNonAsciiLetters(expanded) -> "بودكاست $expanded بالعربية"
+                    lang == "ar" && !hasNonAsciiLetters(expanded) -> "بودكاست $expanded بالعربية"
                     lang == "fr" && !hasNonAsciiLetters(expanded) -> "$expanded podcast français"
                     lang == "de" && !hasNonAsciiLetters(expanded) -> "$expanded podcast deutsch"
                     lang == "es" && !hasNonAsciiLetters(expanded) -> "$expanded podcast español"
+                    lang != null -> "$expanded ${discoveryLanguages.getValue(lang).podcast}"
                     else -> "$expanded podcast episode"
                 }
             }
         }
     }
 
-    // 2. Language-appropriate reliable broad podcast queries so fresh episodes always populate.
-    val broad = mutableListOf<String>()
-    if ("en" !in excluded && (preferred.isEmpty() || "en" in preferred)) {
-        broad += "podcast full episode"
-        broad += "podcast latest episode"
-    }
-    if ("ar" !in excluded && (preferred.isEmpty() || "ar" in preferred || "ary" in preferred)) {
-        broad += "بودكاست حلقة كاملة"
-    }
-    if ("fr" in preferred && "fr" !in excluded) broad += "podcast français épisode complet"
-    if ("de" in preferred && "de" !in excluded) broad += "podcast deutsch ganze folge"
-    if ("es" in preferred && "es" !in excluded) broad += "podcast español episodio completo"
-    if (broad.isEmpty()) {
-        broad += "podcast full episode"
-        broad += "podcast latest episode"
-    }
+    val broad = preferred.map { discoveryLanguages.getValue(it).podcast } +
+        if ("en" in preferred) listOf("podcast latest episode") else emptyList()
     out.addAll(broad.rotateBy(slot))
     return out.distinct().take(4)
 }
@@ -72,40 +63,33 @@ private fun podcastDiscoveryQueries(library: LibraryData, slot: Long): List<Stri
 private fun liveDiscoveryQueries(library: LibraryData, slot: Long): List<String> {
     val profile = library.profile()
     val prefs = profile.prefs
-    val excluded = prefs.excludedLanguages
-    val preferred = prefs.languages.filterNot { it in excluded }
+    val preferred = profile.discoveryCodes()
     val out = mutableListOf<String>()
 
-    // 1. Personalized live streams aligned with the user's interests & dynamic topics.
+    // 1. Personalized live streams aligned with the user's interests, liked subjects & dynamic topics.
     if (prefs.enabled && !prefs.privateMode) {
-        val rawTopics = (prefs.topics + RecommendationEngine.dynamicTopics(profile) + profile.searches.take(3))
-            .map(String::trim)
+        val rawTopics = (prefs.topics + RecommendationEngine.dynamicTopics(profile) + RecommendationEngine.podcastSubjects(profile).take(3) + profile.searches.take(3))
+            .mapNotNull(DiscoveryTopics::sanitizeOutboundPhrase)
             .filter { it.length >= 2 && normalizeName(it) !in setOf("live", "live now", "best", "popular") }
             .distinctBy { it.lowercase(Locale.ROOT) }
         if (rawTopics.isNotEmpty()) {
-            rawTopics.rotateBy(slot).take(2).forEachIndexed { idx, topic ->
+            (rawTopics.take(1) + rawTopics.drop(1).rotateBy(slot)).take(2).forEachIndexed { idx, topic ->
                 val expanded = DiscoveryTopics.expand(topic)
                 val lang = preferred.getOrNull(((slot + idx) % preferred.size.coerceAtLeast(1)).toInt().coerceAtLeast(0))
                 out += when {
                     expanded.any { it in '\u0600'..'\u06FF' } -> "$expanded بث مباشر"
-                    (lang == "ar" || lang == "ary") -> "$expanded بث مباشر"
+                    lang == "ar" -> "$expanded بث مباشر"
                     lang == "fr" -> "$expanded en direct live"
                     lang == "de" -> "$expanded livestream deutsch"
                     lang == "es" -> "$expanded en vivo"
+                    lang != null -> "$expanded ${discoveryLanguages.getValue(lang).live}"
                     else -> "$expanded live"
                 }
             }
         }
     }
 
-    // 2. Reliable broad live queries respecting preferred/excluded languages.
-    val broad = mutableListOf<String>()
-    if ("ar" in preferred || "ary" in preferred) broad += "بث مباشر الآن"
-    if ("fr" in preferred) broad += "en direct live"
-    if ("de" in preferred) broad += "livestream jetzt"
-    if ("es" in preferred) broad += "transmisión en vivo"
-    if ("en" !in excluded) broad += "live now"
-    if (broad.isEmpty()) broad += "live now"
+    val broad = preferred.map { discoveryLanguages.getValue(it).live }
     out.addAll(broad.rotateBy(slot))
     return out.distinct().take(4)
 }
@@ -114,9 +98,10 @@ private fun customFeedDiscoveryQueries(feed: UserFeed, library: LibraryData, slo
     val topic = feed.topic.trim()
     val effectiveLang = feed.language.takeIf { it.isNotBlank() }
         ?: library.prefs.languages.singleOrNull()?.takeIf { it !in library.prefs.excludedLanguages }
-    val primary = DiscoveryTopics.query(topic, feed.language.takeIf { it.isNotBlank() })
+    val primary = DiscoveryTopics.query(topic, effectiveLang)
     val variants = when (effectiveLang) {
-        "ar", "ary" -> listOf(
+        "ary" -> listOf(primary, "$topic بالدارجة", "$topic شرح مغربي")
+        "ar" -> listOf(
             primary,
             "$topic جديد بالعربية",
             "$topic شرح بالعربية",

@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">프로필 내보내기</string>
+    <string name="profile_export_detail">보관함, 검색, 재생 위치, 설정 및 학습한 취향</string>
+    <string name="profile_restore">프로필 복원</string>
+    <string name="profile_restore_detail">교체하기 전에 Rivu JSON 파일 검토</string>
+    <string name="profile_subs">구독만 가져오기</string>
+    <string name="profile_subs_detail">프로필을 유지하며 NewPipe 또는 Rivu 채널 추가</string>
+    <string name="profile_warning">암호화되지 않은 JSON에 검색 및 시청 기록, 의견과 AI 설정이 포함됩니다. 안전하게 보관하세요. 다운로드한 미디어와 AI 모델은 이 기기에 남습니다.</string>
+    <string name="profile_replace">프로필을 교체할까요?</string>
+    <string name="profile_counts">구독 %1$d · 시청 %2$d\n좋아요 %3$d · 저장 %4$d · 재생목록 %5$d\n시청 신호 %6$d · 이어보기 위치 %7$d</string>
+    <string name="profile_replace_detail">보관함, 기록, 검색, 설정과 학습한 취향을 교체합니다. 보관하려면 먼저 내보내세요. 기존 다운로드는 유지됩니다. 다른 미디어와 AI 모델은 필요할 때 다시 받으세요.</string>
+    <string name="profile_legacy">이전 형식입니다. 재생 위치와 스마트 탐색 설정이 초기화됩니다.</string>
+    <string name="profile_background">파일에서 켜져 있던 백그라운드 탐색 및 알림 복원</string>
+    <string name="profile_confirm">프로필 교체</string>
+    <string name="profile_exported">프로필 내보내기 완료</string>
+    <string name="profile_restored">프로필 복원 완료</string>
+    <string name="profile_export_error">내보내기 실패. 저장 공간과 16MB 제한을 확인하세요.</string>
+    <string name="profile_restore_error">저장 실패. 저장 공간을 확인하세요.</string>
+    <string name="profile_invalid">16MB 이하의 올바른 Rivu JSON을 선택하세요. 변경 사항이 없습니다.</string>
+    <string name="profile_partial">보관함을 복원했습니다. 백그라운드 및 AI 설정을 확인하세요.</string>
+    <string name="resume_watching">이어서 보기</string>
+    <string name="time_left">%1$s 남음</string>
+    <string name="dismiss_resume">이어서 보기 숨기기</string>
+    <string name="local_library">이 기기의 보관함</string>
+    <string name="transferred_download">다른 기기에서 가져옴 · 탭하여 다운로드</string>
+</resources>

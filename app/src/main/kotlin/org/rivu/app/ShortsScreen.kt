@@ -35,7 +35,10 @@ import kotlinx.coroutines.launch
     val state = vm.feeds[route.key] ?: FeedState(loading = true)
     val videos = remember(state.items) { state.items.filter { it.kind == ItemKind.VIDEO && it.short } }
     val selectedCanon = vm.selected?.url?.let(::canonicalVideoUrl)
-    val initial = videos.indexOfFirst { canonicalVideoUrl(it.url) == selectedCanon }.coerceAtLeast(0)
+    val indexByUrl = remember(videos) {
+        buildMap { videos.forEachIndexed { index, video -> putIfAbsent(canonicalVideoUrl(video.url), index) } }
+    }
+    val initial = (selectedCanon?.let(indexByUrl::get) ?: 0)
     val pager = rememberPagerState(initialPage = initial, pageCount = { videos.size })
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -45,15 +48,16 @@ import kotlinx.coroutines.launch
     val liked = remember(vm.library.liked) { vm.library.liked.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) } }
     val saved = remember(vm.library.saved) { vm.library.saved.mapTo(hashSetOf()) { canonicalVideoUrl(it.url) } }
     val subscribed = remember(vm.library.subscriptions) { vm.library.subscriptions.mapTo(hashSetOf()) { channelId(it.url) ?: canonicalChannelUrl(it.url) } }
+    val liveChannelKeys = vm.liveChannelLookupKeys
     val gradient = remember { Brush.verticalGradient(listOf(Color.Black.copy(alpha = .35f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .78f))) }
     var comments by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (vm.feeds[route.key]?.items.isNullOrEmpty()) vm.load(route)
     }
-    LaunchedEffect(selectedCanon, videos.size) {
+    LaunchedEffect(selectedCanon, indexByUrl) {
         if (selectedCanon != null && videos.isNotEmpty()) {
-            val targetIdx = videos.indexOfFirst { canonicalVideoUrl(it.url) == selectedCanon }
-            if (targetIdx >= 0 && targetIdx != pager.currentPage && !pager.isScrollInProgress) {
+            val targetIdx = indexByUrl[selectedCanon]
+            if (targetIdx != null && targetIdx != pager.currentPage && !pager.isScrollInProgress) {
                 pager.scrollToPage(targetIdx)
             }
         }
@@ -108,7 +112,7 @@ import kotlinx.coroutines.launch
             }
             Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().fillMaxWidth().padding(start = 14.dp, end = 82.dp, bottom = 52.dp)) {
                 Row(Modifier.clickable(enabled = video.authorUrl.isNotBlank()) { vm.openChannel(video.authorUrl, video.author) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Avatar(video.avatar, video.author, size = 28.dp)
+                    Avatar(video.avatar, video.author, size = 28.dp, isLive = isChannelInKeySet(liveChannelKeys, video.authorUrl, video.author))
                     Text(video.author, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     val follows = (channelId(video.authorUrl) ?: canonicalChannelUrl(video.authorUrl)) in subscribed
                     // A channel handle in the initial result may resolve to a subscribed channel ID.

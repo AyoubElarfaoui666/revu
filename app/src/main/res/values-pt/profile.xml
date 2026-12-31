@@ -1,0 +1,26 @@
+<resources>
+    <string name="profile_export">Exportar perfil</string>
+    <string name="profile_export_detail">Biblioteca, pesquisas, progresso, configurações e preferências aprendidas</string>
+    <string name="profile_restore">Restaurar perfil</string>
+    <string name="profile_restore_detail">Confira o JSON do Rivu antes de substituir o perfil</string>
+    <string name="profile_subs">Importar só inscrições</string>
+    <string name="profile_subs_detail">Adicione canais do NewPipe ou Rivu sem substituir o perfil</string>
+    <string name="profile_warning">Este JSON sem criptografia contém pesquisas, histórico, avaliações e preferências de IA. Guarde em local privado. Mídias e modelos de IA ficam neste dispositivo.</string>
+    <string name="profile_replace">Substituir o perfil?</string>
+    <string name="profile_counts">Inscrições %1$d · Assistidos %2$d\nCurtidas %3$d · Salvos %4$d · Playlists %5$d\nSinais %6$d · Posições %7$d</string>
+    <string name="profile_replace_detail">A biblioteca, o histórico, as pesquisas, as configurações e as preferências aprendidas serão substituídos. Exporte antes para manter uma cópia. Downloads locais serão mantidos. Baixe outras mídias e modelos de IA novamente se necessário.</string>
+    <string name="profile_legacy">Arquivo antigo. Posições e configurações de descoberta inteligente serão redefinidas.</string>
+    <string name="profile_background">Reativar a descoberta em segundo plano e os alertas que estavam ativos no arquivo</string>
+    <string name="profile_confirm">Substituir perfil</string>
+    <string name="profile_exported">Perfil exportado</string>
+    <string name="profile_restored">Perfil restaurado</string>
+    <string name="profile_export_error">Falha ao exportar. Confira o espaço e o limite de 16 MB.</string>
+    <string name="profile_restore_error">Falha ao salvar. Confira o espaço.</string>
+    <string name="profile_invalid">Selecione um JSON válido do Rivu de até 16 MB. Nada mudou.</string>
+    <string name="profile_partial">Biblioteca restaurada. Confira a IA e as tarefas em segundo plano.</string>
+    <string name="resume_watching">Continuar assistindo</string>
+    <string name="time_left">Faltam %1$s</string>
+    <string name="dismiss_resume">Ocultar Continuar assistindo</string>
+    <string name="local_library">Sua biblioteca neste dispositivo</string>
+    <string name="transferred_download">De outro dispositivo · Toque para baixar</string>
+</resources>

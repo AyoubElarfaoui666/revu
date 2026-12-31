@@ -15,6 +15,23 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
 
+@Composable internal fun MusicStyleChoices(prefs: Preferences, update: (Preferences) -> Unit) {
+    val styles = remember(prefs.excludedLanguages) { MusicPolicy.availableStyles(prefs) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        styles.forEach { choice ->
+            val selected = choice in prefs.musicSeeds
+            FilterChip(
+                selected = selected,
+                onClick = {
+                    val seeds = if (selected) prefs.musicSeeds - choice else (prefs.musicSeeds + choice).distinct()
+                    update(prefs.copy(musicSeeds = seeds))
+                },
+                label = { Text(choice) },
+            )
+        }
+    }
+}
+
 @Composable private fun Toggle(label: Int, value: Boolean, onChange: (Boolean) -> Unit) {
     ToggleText(stringResource(label), value, onChange)
 }
@@ -98,7 +115,7 @@ private fun formatMinutes(minutes: Int): String {
         if (section == "Your feed") {
         Toggle(R.string.personalize, p.enabled) { update(p.copy(enabled = it)) }
         Text("Fresh uploads in Home and feeds", style = MaterialTheme.typography.titleMedium)
-        Text("Shorts and Up next can also include older videos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Music, Shorts and Up next can include older videos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (hours in listOf(24, 72, 168)) {
                 FilterChip(
@@ -119,6 +136,10 @@ private fun formatMinutes(minutes: Int): String {
         }
 
         if (section == "AI models") {
+        if (!AI_SUPPORTED && !ONNX_SUPPORTED) {
+            Text("Rivu Lite", style = MaterialTheme.typography.titleMedium)
+            Text("This build uses local interests and viewing signals. Optional AI models are available in the full build.")
+        } else {
         Text("Choose your recommendation mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text("Lite is ready immediately. Optional AI models use text and run on this device.", Modifier.padding(top = 4.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("AI prepares newly found suggestions in the background on unmetered Wi-Fi above 20% battery. Android may delay work; playback, battery saver or heat can pause it.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -149,9 +170,6 @@ private fun formatMinutes(minutes: Int): String {
             }
         }
 
-        if (!AI_SUPPORTED && !ONNX_SUPPORTED) {
-            Text("Fallback active · native AI runtimes unavailable on this build", style = MaterialTheme.typography.bodyMedium)
-        } else {
             val bd = AssetInventory.storageBreakdown(p.mode, verifiedShas)
             val totalBytes = bd.fullPackageBytes
             if (modelDetails) Text(
@@ -269,8 +287,13 @@ private fun formatMinutes(minutes: Int): String {
         }
         if (section == "Interests") {
         Text(stringResource(R.string.manage_topics), style = MaterialTheme.typography.titleMedium)
+        val suggestions = remember(p.languages, p.excludedLanguages, Locale.getDefault()) {
+            val language = p.languages.map(::languageCode).firstOrNull { it in discoveryLanguages && it !in p.excludedLanguages }
+                ?: deviceLanguage()
+            discoveryLanguages.getValue(language).topics.take(8)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (p.topics + listOf("Music", "Programming", "Football", "German", "Cooking", "Gaming", "Science")).distinct().forEach { s ->
+            (p.topics + suggestions).distinct().forEach { s ->
                 FilterChip(
                     selected = s in p.topics,
                     onClick = { update(p.copy(topics = if (s in p.topics) p.topics - s else (p.topics + s).takeLast(20))) },
@@ -294,29 +317,32 @@ private fun formatMinutes(minutes: Int): String {
                 ) { Text("+") }
             },
         )
+        Text(stringResource(R.string.music_styles), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+        MusicStyleChoices(p, ::update)
         Text(stringResource(R.string.preferred), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("ar", "ary", "en", "fr", "de", "es", "pt", "tr", "hi", "ja", "ko").forEach { code ->
+            discoveryLanguages.keys.forEach { code ->
                 val label = if (code == "ary") "Darija" else Locale.forLanguageTag(code).displayLanguage
                 FilterChip(
                     selected = code in p.languages,
                     onClick = {
                         val nextLangs = if (code in p.languages) p.languages - code else p.languages + code
-                        update(p.copy(languages = nextLangs, excludedLanguages = p.excludedLanguages - code))
+                        update(p.copy(languages = nextLangs, excludedLanguages = if (code == "ary") p.excludedLanguages - code - "ar" else p.excludedLanguages - code))
                     },
                     label = { Text(label) },
                 )
             }
         }
-        Text("Excluded spoken languages", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.excluded), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("ar", "en", "fr", "de", "es", "pt", "tr", "hi", "ja", "ko").forEach { code ->
-                val label = Locale.forLanguageTag(code).displayLanguage
+            discoveryLanguages.keys.forEach { code ->
+                val label = if (code == "ary") "Darija" else Locale.forLanguageTag(code).displayLanguage
                 FilterChip(
                     selected = code in p.excludedLanguages,
                     onClick = {
                         val nextExcl = if (code in p.excludedLanguages) p.excludedLanguages - code else p.excludedLanguages + code
-                        update(p.copy(excludedLanguages = nextExcl, languages = p.languages - code))
+                        val preferred = if (code == "ar") p.languages - "ar" - "ary" else p.languages - code
+                        update(p.copy(excludedLanguages = nextExcl, languages = preferred))
                     },
                     label = { Text(label) },
                 )
@@ -434,6 +460,9 @@ private fun formatMinutes(minutes: Int): String {
     if (!o.enabled) return
 
     // Separate source switches (Section 8.A)
+    ToggleText(stringResource(R.string.smart_public_feeds), o.publicFeeds,
+        { vm.configureDiscovery(o.copy(publicFeeds = it)) },
+        subtitle = "After two days away, checks continue daily until you turn them off.")
     ToggleText("Refresh subscriptions", o.refreshSubscriptions, { vm.configureDiscovery(o.copy(refreshSubscriptions = it)) })
     ToggleText("Search approved topics", o.searchTopics, { vm.configureDiscovery(o.copy(searchTopics = it)) })
     ToggleText(
@@ -460,7 +489,7 @@ private fun formatMinutes(minutes: Int): String {
     // Refresh interval choices (Section 8.B)
     Text("Refresh cadence", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(3 to "3 hours", 6 to "6 hours", 12 to "12 hours", 0 to "Manual only").forEach { (hours, label) ->
+        listOf(1 to "1 hour", 3 to "3 hours", 6 to "6 hours", 12 to "12 hours", 0 to "Manual only").forEach { (hours, label) ->
             FilterChip(
                 selected = o.intervalHours == hours,
                 onClick = { vm.configureDiscovery(o.copy(intervalHours = hours)) },
@@ -495,7 +524,7 @@ private fun formatMinutes(minutes: Int): String {
     // Explicit approval for outbound topic phrases (Section 8.A)
     Text("Approved outbound topics (${o.approvedTopics.size})", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
     Text(
-        "Automatic searches only use phrases you approve below. Even generic requests to YouTube can reveal broad interests.",
+        "Personal topic searches only use phrases you approve below. Even generic requests to YouTube can reveal broad interests.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -540,24 +569,6 @@ private fun formatMinutes(minutes: Int): String {
             ) { Text("Approve") }
         },
     )
-
-    // Saved custom feeds opt-in (Section 8.A)
-    if (vm.library.tabs.isNotEmpty()) {
-        Text("Custom feeds in background discovery", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            vm.library.tabs.forEach { feed ->
-                val enabled = feed.discoveryEnabled || feed.id in o.enabledCustomFeeds
-                FilterChip(
-                    selected = enabled,
-                    onClick = {
-                        val next = if (enabled) o.enabledCustomFeeds - feed.id else o.enabledCustomFeeds + feed.id
-                        vm.configureDiscovery(o.copy(enabledCustomFeeds = next))
-                    },
-                    label = { Text(feed.name) },
-                )
-            }
-        }
-    }
 
     // Budgets (Section 8.B)
     Text(stringResource(R.string.smart_budget), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)

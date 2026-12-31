@@ -1,0 +1,15 @@
+<resources>
+    <string name="why_video">이 동영상이 추천된 이유</string>
+    <string name="more_similar">비슷한 동영상 더 보기</string>
+    <string name="block_creator">이 채널 추천 안 함</string>
+    <string name="remove_rec">추천에서 삭제</string>
+    <string name="negative_rec">관심 없음</string>
+    <string name="dislike_rec">싫어요</string>
+    <string name="add_topic">주제 추가</string>
+    <string name="undo_rec">실행 취소</string>
+    <string name="provider_order">기본 순서</string>
+    <string name="local_order">맞춤 순서</string>
+    <string name="blocked_channels">차단된 채널</string>
+    <string name="learning_pause">추천 학습 일시중지</string>
+    <string name="wifi_only">Wi-Fi로만 다운로드</string>
+</resources>
